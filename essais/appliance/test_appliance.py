@@ -734,9 +734,9 @@ def test_couche_de_mise_a_jour_et_bascule(env, monkeypatch):
         m.op('maj_lancer', couche='--source')
     u = '0f3c2a1e-6b7d-4c58-9a10-5e2d7b8c9f41'
     for n in ('SHA256SUMS', f'socle_0.0.1_{u}.root.raw', 'socle_0.0.1.efi', f'{NOM}_1.8.0_{u}.appli-verity.raw',
-              f'{NOM}_1.8.0.manifeste.sig', f'{NOM}.paires'):
+              f'{NOM}_1.8.0.manifeste.sig', f'{NOM}.paires', 'arm64_SHA256SUMS', f'arm64_{NOM}.paires', f'arm64_socle_0.0.1_{u}.root.raw'):
         assert m.NOM_MAJ_RE.fullmatch(n), n
-    for n in (f'{NOM}_1.8.0.efi', 'autre.paires', '../SHA256SUMS'):
+    for n in (f'{NOM}_1.8.0.efi', 'autre.paires', '../SHA256SUMS', 'arm64_autre.paires', 'arm64_arm64_SHA256SUMS', 'armhf_SHA256SUMS'):
         assert not m.NOM_MAJ_RE.fullmatch(n), n
 
 

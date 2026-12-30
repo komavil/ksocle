@@ -77,7 +77,7 @@ def installer(app, socle, nom: str) -> Moteur:
     moteur = Moteur(os.environ.get(f'{n}_SOCLE_SOCK', ''))
     dossier_maj = Path(os.environ.get(f'{n}_SOCLE_MAJ', f'/var/lib/{nom}/maj'))
     # image du socle (SHA256SUMS signé), image de l'appli (manifeste signé), liste signée des paires validées
-    nom_maj = re.compile(r'^(SHA256SUMS(\.gpg)?|socle_\d+\.\d+\.\d+(_[0-9a-f-]{36}\.(root|verity)\.raw|\.efi)|' +
+    nom_maj = re.compile(r'^(?:arm64_)?(SHA256SUMS(\.gpg)?|socle_\d+\.\d+\.\d+(_[0-9a-f-]{36}\.(root|verity)\.raw|\.efi)|' +
                          re.escape(nom) + r'(_\d+\.\d+\.\d+(?:-(?:alpha|beta|rc))?(_[0-9a-f-]{36}\.appli(-verity)?\.raw|\.manifeste(\.sig)?)|'
                          r'\.paires(\.sig)?))$')
     socle.regles.insert(0, (None, '/api/v1/immuable', 'admin'))

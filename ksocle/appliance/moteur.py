@@ -85,8 +85,9 @@ VERSION_RE = re.compile(r'^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc))?$')
 PERIPH_RE = re.compile(r'^/dev/[A-Za-z0-9/_.:-]{1,59}$')      # périphérique noté par l'initramfs (disque refusé)
 DISQUE_RE = re.compile(r'^/dev/(sd[a-z]{1,2}|vd[a-z]{1,2}|xvd[a-z]{1,2}|nvme\d+n\d+)$')
 SOURCE_RE = re.compile(r'^https://(?![0-9.]+(/|$))[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(/[A-Za-z0-9._~%/-]*)?$')
-# fichiers d'une mise à jour : image du socle (SHA256SUMS signé), image de l'appli (manifeste signé), paires validées
-NOM_MAJ_RE = re.compile(r'^(SHA256SUMS(\.gpg)?|socle_\d+\.\d+\.\d+(_[0-9a-f-]{36}\.(root|verity)\.raw|\.efi)|' +
+# fichiers d'une mise à jour : image du socle (SHA256SUMS signé), image de l'appli (manifeste signé), paires validées ; « arm64_ » devant ceux
+# de l'architecture arm64 (le socle écarte ceux qui ne sont pas de la sienne)
+NOM_MAJ_RE = re.compile(r'^(?:arm64_)?(SHA256SUMS(\.gpg)?|socle_\d+\.\d+\.\d+(_[0-9a-f-]{36}\.(root|verity)\.raw|\.efi)|' +
                         re.escape(NOM) + r'(_\d+\.\d+\.\d+(?:-(?:alpha|beta|rc))?(_[0-9a-f-]{36}\.appli(-verity)?\.raw|\.manifeste(\.sig)?)|'
                         r'\.paires(\.sig)?))$')
 COUCHES = ('socle', 'appli')

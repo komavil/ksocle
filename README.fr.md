@@ -25,14 +25,7 @@ Toutes les applications ne proposent pas toutes les fonctions.
   [socle-immuable-debian](https://github.com/komavil/socle-immuable-debian).
 - **Docker** : dans l'image de l'application.
 
-## Pour les développeurs
-
-- [L'ajouter à une application](docs/integration.md)
-- [Fonctions d'administration](docs/admin.md)
-- [Fonctions des appliances](docs/appliance.md)
-- [Journal des versions](CHANGELOG.md)
-
-Dans le code, le paquet Python s'appelle `ksocle`.
+[Journal des versions](CHANGELOG.md)
 
 ## Licence
 

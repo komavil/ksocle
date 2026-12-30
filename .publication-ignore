@@ -1,3 +1,10 @@
 # Chemins jamais publiés sur GitHub (relatifs à la racine du dépôt)
 .local/
 /docs/interne/
+# Notes techniques internes
+/docs/admin.md
+/docs/integration.md
+/docs/appliance.md
+/docs/charte.md
+/docs/securite/
+/tests/references/LISEZMOI.md
