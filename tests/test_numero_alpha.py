@@ -153,15 +153,15 @@ def test_adresses_par_defaut():
     assert amaj.Maj('0.0.1', 'komavil/essai', 'essai').a_propos()['url_ksocle'] == 'https://github.com/komavil/ksocle-immuable-app'
 
 
-# ksocle/version.py : reconnaît l'ancienne valeur par défaut dans une base ou une sauvegarde ; journal : historique
-EXCEPTIONS = {'ksocle/version.py': 1, 'CHANGELOG.md': 1}
+# ksocle/version.py : reconnaît l'ancienne valeur par défaut dans une base ou une sauvegarde
+EXCEPTIONS = {'ksocle/version.py': 1}
 
 
 def test_ancienne_adresse_absente():
     r = subprocess.run(['git', '-C', str(ICI), 'ls-files', '-co', '--exclude-standard'], capture_output=True, text=True, check=True)
     n = {}
     for f in r.stdout.splitlines():
-        if (ICI / f).is_file():
+        if (ICI / f).is_file() and not f.startswith('docs/interne/'):      # historique, jamais publié
             c = len(re.findall(ANCIEN, (ICI / f).read_bytes().decode('utf-8', 'ignore')))
             if c:
                 n[f] = c
