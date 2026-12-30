@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Image publique du service de mise à jour ksocle-maj (service et proxy filtrant du socket, même image) : tests, puis
+# construction amd64 + arm64 et publication sur ghcr.io/<propriétaire>/ksocle-maj à chaque tag ksocle-maj-vX.Y.Z
+# (tags d'image : X.Y.Z, X.Y), attestation de provenance signée. Rien d'autre ne la déclenche (pas de push de
+# branche, pas de pull request) ; workflow_dispatch construit sans publier.
+# Sécurité de la chaîne (revue ksocle-maj 0.1.0, 2026-12-28) : actions épinglées par SHA (Dependabot les suit),
+# droits minimaux par job, dépendances de test installées par empreinte (--require-hashes), aucun cache de
+# construction (pas d'empoisonnement de cache entre jobs), attestation de provenance signée (Sigstore) poussée avec
+# l'image : gh attestation verify oci://<image>@<empreinte> --owner komavil
+name: ksocle-maj
+on:
+  push:
+    tags: ["ksocle-maj-v*.*.*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - run: pip install --require-hashes -r ksocle-maj/requirements-tests.txt
+      - run: python -m pytest -q tests/test_ksocle_maj.py tests/test_ksocle_maj_revue.py tests/test_conteneur.py
+  image:
+    needs: tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write          # certificat Sigstore de l'attestation
+      attestations: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: v
+        run: |
+          v="${GITHUB_REF_NAME#ksocle-maj-v}"
+          code=$(sed -n "s/^__version__ = '\(.*\)'/\1/p" ksocle-maj/ksocle_maj/__init__.py)
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$v" != "$code" ]; then
+            echo "tag $v différent de la version du code $code"; exit 1
+          fi
+          echo "version=${code}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/ksocle-maj
+          tags: |
+            type=raw,value=${{ steps.v.outputs.version }}
+            type=match,pattern=ksocle-maj-v(\d+\.\d+),group=1
+          labels: |
+            org.opencontainers.image.title=ksocle-maj
+            org.opencontainers.image.description=Update service for Docker Compose deployments of the k* applications
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ksocle-maj
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          no-cache: true
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: github.event_name == 'push'
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/ksocle-maj
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false

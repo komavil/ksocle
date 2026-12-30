@@ -1,0 +1,55 @@
+{
+ "phrase": "phrase de test ksocle",
+ "fichiers": {
+  "kbmc-0.4.2.kbak": {
+   "app": "kbmc",
+   "version": "0.4.2",
+   "tag": "kbmc v0.4.2",
+   "elements": {
+    "a.json": "75e5c187d371d79bf1e1d2fbe55935df2a0528d0f346ccc5078f8b33e87e9b0a",
+    "sous/b.bin": "715c64bae4071789d847319b999d2ff169a991507d04fd2013c07fe1aa4bded3",
+    "base.sqlite": "8cba9bef56f7073ff25296248f6a2899b795d23eb1f85d63e8d460a9bcd27dc1"
+   }
+  },
+  "kyslog-1.6.2.kbak": {
+   "app": "kyslog",
+   "version": "1.6.2",
+   "tag": "kyslog v1.6.2",
+   "elements": {
+    "a.json": "75e5c187d371d79bf1e1d2fbe55935df2a0528d0f346ccc5078f8b33e87e9b0a",
+    "sous/b.bin": "715c64bae4071789d847319b999d2ff169a991507d04fd2013c07fe1aa4bded3",
+    "base.sqlite": "8cba9bef56f7073ff25296248f6a2899b795d23eb1f85d63e8d460a9bcd27dc1"
+   }
+  },
+  "kastel-0.4.0.kbak": {
+   "app": "kastel",
+   "version": "0.4.0",
+   "tag": "kastel v0.4.0",
+   "elements": {
+    "a.json": "75e5c187d371d79bf1e1d2fbe55935df2a0528d0f346ccc5078f8b33e87e9b0a",
+    "sous/b.bin": "715c64bae4071789d847319b999d2ff169a991507d04fd2013c07fe1aa4bded3",
+    "base.sqlite": "8cba9bef56f7073ff25296248f6a2899b795d23eb1f85d63e8d460a9bcd27dc1"
+   }
+  },
+  "kvcp-1.1.7.kbak": {
+   "app": "kvcp",
+   "version": "1.1.7",
+   "tag": "kstore-vcenter v1.1.7",
+   "elements": {
+    "a.json": "75e5c187d371d79bf1e1d2fbe55935df2a0528d0f346ccc5078f8b33e87e9b0a",
+    "sous/b.bin": "715c64bae4071789d847319b999d2ff169a991507d04fd2013c07fe1aa4bded3",
+    "base.sqlite": "8cba9bef56f7073ff25296248f6a2899b795d23eb1f85d63e8d460a9bcd27dc1"
+   }
+  },
+  "kstore-1.7.8.kbak": {
+   "app": "kstore",
+   "version": "1.7.8",
+   "tag": "kstore v1.7.8",
+   "elements": {
+    "etc/kstore/a.json": "75e5c187d371d79bf1e1d2fbe55935df2a0528d0f346ccc5078f8b33e87e9b0a",
+    "etc/kstore/sous/b.bin": "715c64bae4071789d847319b999d2ff169a991507d04fd2013c07fe1aa4bded3",
+    "etc/kstore/base.sqlite": "8cba9bef56f7073ff25296248f6a2899b795d23eb1f85d63e8d460a9bcd27dc1"
+   }
+  }
+ }
+}

@@ -1,0 +1,7 @@
+.local/
+__pycache__/
+*.pyc
+/dist/
+/build/
+.pytest_cache/
+ksocle/page_setup/target/

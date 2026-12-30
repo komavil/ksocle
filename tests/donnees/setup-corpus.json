@@ -1,0 +1,778 @@
+{
+ "plus": [
+  {
+   "cle": "exemple",
+   "motif": "^[a-z]{1,20}$"
+  },
+  {
+   "cle": "jeton",
+   "motif": "^[a-z-]{3,40}$",
+   "secret": true
+  }
+ ],
+ "cas": [
+  {
+   "nom": "vide",
+   "doc": {},
+   "valide": true
+  },
+  {
+   "nom": "nom court",
+   "doc": {
+    "system": {
+     "hostname": "srv"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "nom complet",
+   "doc": {
+    "system": {
+     "hostname": "Srv-1.exemple.fr"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "système complet",
+   "doc": {
+    "system": {
+     "hostname": "a",
+     "timezone": "Europe/Paris",
+     "ntp": [
+      "0.pool.ntp.org",
+      "192.0.2.1",
+      "2001:db8::1"
+     ],
+     "language": "en",
+     "syslog": "192.0.2.5:514"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "syslog sans port",
+   "doc": {
+    "system": {
+     "syslog": "journal.exemple.fr"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "dhcp",
+   "doc": {
+    "network": {
+     "mode": "dhcp",
+     "dns": [
+      "192.0.2.53"
+     ]
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "dns seul",
+   "doc": {
+    "network": {
+     "dns": [
+      "192.0.2.53",
+      "2001:db8::53"
+     ],
+     "domain": "exemple.fr"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "fixe",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.20/24",
+     "gateway": "192.0.2.254"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "fixe sans passerelle",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.20/24"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "point à point",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.0/31"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "compte",
+   "doc": {
+    "admin": {
+     "username": "adm-1",
+     "password_hash": "scrypt$15$8$1$a3N0b3JlLWV4ZW1wbGUtMQ==$tGuFVduF+BMkrmiGYTVWjQmtAYJVh4cd2lRQyknkY3M=",
+     "totp": true
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "compte par défaut",
+   "doc": {
+    "admin": {
+     "password_hash": "scrypt$15$8$1$a3N0b3JlLWV4ZW1wbGUtMQ==$tGuFVduF+BMkrmiGYTVWjQmtAYJVh4cd2lRQyknkY3M="
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "installation",
+   "doc": {
+    "install": {
+     "unattended": true
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "installation désignée",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "system_disk": "S3Z9NB0K123456",
+     "data_disk": "/dev/disk/by-id/wwn-0x5000c500a1b2c3d4",
+     "erase": true
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "partition",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "system_disk": "A1",
+     "data_disk": "partition",
+     "keep": true
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "questions posées",
+   "doc": {
+    "install": {
+     "unattended": false,
+     "erase": false,
+     "keep": false
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "commentaire",
+   "doc": {
+    "meta": {
+     "comment": "é « x » : #1",
+     "generator": "page"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "option",
+   "doc": {
+    "options": {
+     "exemple": "abc"
+    }
+   },
+   "valide": true
+  },
+  {
+   "nom": "champ inconnu",
+   "doc": {
+    "x": 1
+   },
+   "valide": false
+  },
+  {
+   "nom": "sous-champ inconnu",
+   "doc": {
+    "system": {
+     "x": 1
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "section liste",
+   "doc": {
+    "system": []
+   },
+   "valide": false
+  },
+  {
+   "nom": "section nulle",
+   "doc": {
+    "system": null
+   },
+   "valide": false
+  },
+  {
+   "nom": "nom espace",
+   "doc": {
+    "system": {
+     "hostname": "a b"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "nom tiret",
+   "doc": {
+    "system": {
+     "hostname": "-a"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "nom vide",
+   "doc": {
+    "system": {
+     "hostname": ""
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "nom retour ligne",
+   "doc": {
+    "system": {
+     "hostname": "a\n"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "nom trop long",
+   "doc": {
+    "system": {
+     "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "nom nombre",
+   "doc": {
+    "system": {
+     "hostname": 12
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "langue",
+   "doc": {
+    "system": {
+     "language": "de"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "fuseau chemin",
+   "doc": {
+    "system": {
+     "timezone": "../../etc/passwd"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "fuseau retour ligne",
+   "doc": {
+    "system": {
+     "timezone": "Europe/Paris\n"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "ntp option",
+   "doc": {
+    "system": {
+     "ntp": [
+      "-x"
+     ]
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "ntp neuf",
+   "doc": {
+    "system": {
+     "ntp": [
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a",
+      "a"
+     ]
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "ntp texte",
+   "doc": {
+    "system": {
+     "ntp": "a"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "ntp nombre",
+   "doc": {
+    "system": {
+     "ntp": [
+      1
+     ]
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "syslog port",
+   "doc": {
+    "system": {
+     "syslog": "a:0"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "syslog port trop grand",
+   "doc": {
+    "system": {
+     "syslog": "a:70000"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "syslog directive",
+   "doc": {
+    "system": {
+     "syslog": "a;*.* /etc/x"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "mode",
+   "doc": {
+    "network": {
+     "mode": "x"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "fixe sans adresse",
+   "doc": {
+    "network": {
+     "mode": "static"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "sans préfixe",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.20"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "masque",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.20/255.255.255.0"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "adresse du réseau",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.0/24"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "diffusion",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.255/24"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "boucle",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "127.0.0.2/8"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "multicast",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "224.0.0.5/24"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "préfixe 0",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.5/0"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "préfixe 33",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.5/33"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "ipv6 fixe",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "2001:db8::1/64"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "passerelle dehors",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.20/24",
+     "gateway": "192.0.3.1"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "passerelle texte",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.20/24",
+     "gateway": "x"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "passerelle identique",
+   "doc": {
+    "network": {
+     "mode": "static",
+     "address": "192.0.2.20/24",
+     "gateway": "192.0.2.20"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "dhcp avec adresse",
+   "doc": {
+    "network": {
+     "mode": "dhcp",
+     "address": "192.0.2.20/24"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "adresse sans mode",
+   "doc": {
+    "network": {
+     "address": "192.0.2.20/24"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "dns quatre",
+   "doc": {
+    "network": {
+     "dns": [
+      "192.0.2.1",
+      "192.0.2.1",
+      "192.0.2.1",
+      "192.0.2.1"
+     ]
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "dns nom",
+   "doc": {
+    "network": {
+     "dns": [
+      "dns.exemple.fr"
+     ]
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "dns nul",
+   "doc": {
+    "network": {
+     "dns": [
+      "0.0.0.0"
+     ]
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "domaine",
+   "doc": {
+    "network": {
+     "domain": "a..b"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "compte sans mot de passe",
+   "doc": {
+    "admin": {
+     "username": "adm-1"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "mot de passe en clair",
+   "doc": {
+    "admin": {
+     "password_hash": "motdepasse-exemple"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "champ password",
+   "doc": {
+    "admin": {
+     "password": "motdepasse-exemple",
+     "password_hash": "scrypt$15$8$1$a3N0b3JlLWV4ZW1wbGUtMQ==$tGuFVduF+BMkrmiGYTVWjQmtAYJVh4cd2lRQyknkY3M="
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "empreinte faible",
+   "doc": {
+    "admin": {
+     "password_hash": "scrypt$10$8$1$a3N0b3JlLWV4ZW1wbGUtMQ==$tGuFVduF+BMkrmiGYTVWjQmtAYJVh4cd2lRQyknkY3M="
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "empreinte retour ligne",
+   "doc": {
+    "admin": {
+     "password_hash": "scrypt$15$8$1$a3N0b3JlLWV4ZW1wbGUtMQ==$tGuFVduF+BMkrmiGYTVWjQmtAYJVh4cd2lRQyknkY3M=\n"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "identifiant",
+   "doc": {
+    "admin": {
+     "username": "Root",
+     "password_hash": "scrypt$15$8$1$a3N0b3JlLWV4ZW1wbGUtMQ==$tGuFVduF+BMkrmiGYTVWjQmtAYJVh4cd2lRQyknkY3M="
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "totp texte",
+   "doc": {
+    "admin": {
+     "password_hash": "scrypt$15$8$1$a3N0b3JlLWV4ZW1wbGUtMQ==$tGuFVduF+BMkrmiGYTVWjQmtAYJVh4cd2lRQyknkY3M=",
+     "totp": "true"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "/dev/sda",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "system_disk": "/dev/sda"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "by-id remonté",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "system_disk": "/dev/disk/by-id/../../sda"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "même disque",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "system_disk": "A1",
+     "data_disk": "A1"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "effacer sans désigner",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "erase": true
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "garder sans désigner",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "keep": true
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "disque sans installation automatique",
+   "doc": {
+    "install": {
+     "system_disk": "A1"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "effacer nombre",
+   "doc": {
+    "install": {
+     "unattended": true,
+     "system_disk": "A1",
+     "erase": 1
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "option inconnue",
+   "doc": {
+    "options": {
+     "autre": "abc"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "option refusée",
+   "doc": {
+    "options": {
+     "exemple": "A;B"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "secret en clair",
+   "doc": {
+    "options": {
+     "jeton": "abc"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "secrets en clair",
+   "doc": {
+    "secrets": {
+     "jeton": "abc"
+    }
+   },
+   "valide": false
+  },
+  {
+   "nom": "commentaire long",
+   "doc": {
+    "meta": {
+     "comment": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   },
+   "valide": false
+  }
+ ]
+}
