@@ -1,4 +1,6 @@
-# ksocle
+# ksocle-immuable-app
+
+Repository: <https://github.com/komavil/ksocle-immuable-app>. The Python package and the wheel are named `ksocle`.
 
 Common Python library of the k\* applications (kbmc, kassette, kigrate, kastel, kstore-vcenter, kyslog, kisk,
 automation, kstore). One implementation, versioned, that every application embeds at a fixed version.

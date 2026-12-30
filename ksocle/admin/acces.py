@@ -32,6 +32,7 @@ import logging
 import os
 import re
 import secrets
+import ssl
 import stat
 import threading
 import time
@@ -89,7 +90,7 @@ def oidc_defaut(nom: str) -> dict:
     return {"actif": False, "fournisseur": "autre", "nom_affiche": "", "emetteur": "", "client_id": nom,
             "type_client": "confidentiel", "auth_client": "auto", "portees": "openid profile email",
             "claim_groupes": "groups", "claim_utilisateur": "preferred_username",
-            "groupes_admin": [], "groupes_operateur": [], "groupes_lecture": [], "libelles": {}, "url_publique": ""}
+            "groupes_admin": [], "groupes_operateur": [], "groupes_lecture": [], "libelles": {}, "url_publique": "", "ca_pem": ""}
 
 
 def oidc_migrer(stocke: dict | None) -> dict:
@@ -210,6 +211,19 @@ def _texte(corps: dict, k: str, lim: int = 500) -> str:
     if not isinstance(v, str) or len(v) > lim or (lim <= 500 and any(ord(x) < 32 for x in v)):
         raise Refus(422, "champ.texte", champ=k, n=lim)
     return v.strip()
+
+
+def contexte_ca(pem: str) -> ssl.SSLContext:
+    """Contexte TLS qui ne reconnaît que les autorités de `pem` ; chaîne et nom du serveur toujours vérifiés."""
+    try:
+        if "PRIVATE KEY" in pem:
+            raise ValueError("clé privée")
+        ctx = ssl.create_default_context(cadata=pem)
+        if not ctx.cert_store_stats()["x509"]:
+            raise ValueError("aucun certificat")
+    except (ssl.SSLError, ValueError, TypeError):
+        raise Refus(422, "acces.oidc_pem") from None
+    return ctx
 
 
 class Acces:
@@ -475,7 +489,7 @@ class Acces:
         """Réglage OIDC (champs absents = inchangés) ; tout est validé ici, jamais seulement dans la page."""
         self.exiger("oidc")
         c = self.oidc_cfg()
-        ancien_emetteur = c["emetteur"]
+        ancien_emetteur, ancienne_ca = c["emetteur"], c["ca_pem"]
         for k in ("emetteur", "client_id", "portees", "claim_groupes", "claim_utilisateur", "url_publique",
                   "nom_affiche"):
             if k in corps:
@@ -486,6 +500,10 @@ class Acces:
                 if corps[k] not in choix:
                     raise Refus(422, "champ.choix", champ=k, choix=", ".join(choix))
                 c[k] = corps[k]
+        if "ca_pem" in corps:
+            c["ca_pem"] = _texte(corps, "ca_pem", 20000).replace("\r\n", "\n")
+            if c["ca_pem"]:
+                contexte_ca(c["ca_pem"])
         libelles = dict(c.get("libelles") or {})
         if "libelles" in corps:
             if not isinstance(corps["libelles"], dict) or len(corps["libelles"]) > 150:
@@ -536,8 +554,12 @@ class Acces:
                 raise Refus(422, "acces.oidc_secret_espaces")
         if c["type_client"] == "public":
             sec = ""                                 # client public : aucun secret gardé
-        if sec is None and "oidc-client-secret" not in self._fournis and c["emetteur"] != self.oidc_cfg()["emetteur"]:
-            sec = ""                                 # autre fournisseur : le secret enregistré ne lui est jamais envoyé
+        if sec is None and "oidc-client-secret" not in self._fournis and (
+                c["emetteur"] != ancien_emetteur or c["ca_pem"] != ancienne_ca):
+            # autre fournisseur, ou autre autorité qui peut en désigner un autre : le secret enregistré ne lui est jamais envoyé
+            if c["actif"] and self.lire_secret("oidc-client-secret"):
+                raise Refus(422, "acces.oidc_secret_cible")
+            sec = ""
         defini = bool(sec) if sec is not None else bool(self.lire_secret("oidc-client-secret"))
         if c["actif"] and c["type_client"] == "confidentiel" and not defini:
             raise Refus(422, "acces.oidc_secret")
@@ -1133,8 +1155,6 @@ class Acces:
 
     # ----------------------------------------------------------------------------------------- Active Directory
     def _ad_serveurs(self, cfg: dict):
-        import ssl
-
         from ldap3 import FIRST, Server, ServerPool, Tls
         tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_data=cfg["ca_pem"] or None) if cfg["verifier_tls"] \
             else Tls(validate=ssl.CERT_NONE)
@@ -1214,8 +1234,9 @@ class Acces:
 
     # ----------------------------------------------------------------------------------------- OIDC standard
     def _http(self, timeout: float = 10) -> httpx.Client:
+        ca = self.oidc_cfg()["ca_pem"]
         return httpx.Client(timeout=timeout, transport=self.transport_oidc, follow_redirects=False,
-                            headers=_lecture.ENTETES)
+                            headers=_lecture.ENTETES, verify=contexte_ca(ca) if ca else True)
 
     def _requete(self, methode: str, url: str, duree: float = 10, **k) -> tuple[int, bytes]:
         """Requête vers le fournisseur : aucune compression demandée ni décodée, octets reçus comptés en flux, coupés

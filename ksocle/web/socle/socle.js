@@ -760,7 +760,7 @@ const htmlAttention = (txt, role = 'status') => `<div class="resultat attention"
 function formOidc(z, cfg, fx) {
   if (z._arreterEssai) z._arreterEssai();
   const o = Object.assign({ actif: false, fournisseur: 'autre', nom_affiche: '', emetteur: '', client_id: SOCLE.appli, type_client: 'confidentiel', auth_client: 'auto',
-    portees: 'openid profile email', claim_groupes: 'groups', claim_utilisateur: 'preferred_username', url_publique: '', groupes_admin: [], groupes_operateur: [], groupes_lecture: [], libelles: {}, secret_defini: false }, cfg.oidc || {});
+    portees: 'openid profile email', claim_groupes: 'groups', claim_utilisateur: 'preferred_username', url_publique: '', ca_pem: '', groupes_admin: [], groupes_operateur: [], groupes_lecture: [], libelles: {}, secret_defini: false }, cfg.oidc || {});
   const fourn = Array.isArray(cfg.oidc_fournisseurs) ? cfg.oidc_fournisseurs : [];
   const id = z.id || 'oidc';
   let courant = oidcPreset(fourn, o.fournisseur) ? o.fournisseur : (fourn.length ? 'autre' : o.fournisseur);
@@ -775,6 +775,9 @@ function formOidc(z, cfg, fx) {
         <input class="input mono" id="${id}-em" data-c="emetteur" type="text" inputmode="url" spellcheck="false" autocomplete="off" value="${esc(o.emetteur)}" aria-describedby="${id}-em-m ${id}-em-a">
         <div class="modele" id="${id}-em-m" data-modele></div>
         <span class="aide" id="${id}-em-a" data-aide-em></span></div>
+      <div class="champ"><label for="${id}-ca">${esc(t('ac.a_ca'))} <span class="aide">— ${esc(t('commun.facultatif'))}</span></label>
+        <textarea class="input mono zone-pem" id="${id}-ca" data-c="ca_pem" rows="3" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----" aria-describedby="${id}-ca-a">${esc(o.ca_pem)}</textarea>
+        <span class="aide" id="${id}-ca-a">${esc(t('oidc.ca_aide'))}</span></div>
       <div class="form-2">
         <div class="champ"><label for="${id}-cid">${esc(t('oidc.client_id'))}</label><input class="input mono" id="${id}-cid" data-c="client_id" spellcheck="false" autocomplete="off" placeholder="${esc(SOCLE.appli)}" value="${esc(o.client_id)}"></div>
         <div class="champ"><span class="lbl" id="${id}-tcl">${esc(t('oidc.type_client'))}</span>
@@ -923,7 +926,7 @@ function formOidc(z, cfg, fx) {
     const v = lire();
     if (/[{}]/.test(v.emetteur)) { err.textContent = t('oidc.err_modele'); c('emetteur').focus(); return; }
     const corps = Object.assign({ actif: c('actif').checked, fournisseur: courant, nom_affiche: c('nom_affiche').value.trim(), client_id: c('client_id').value.trim(),
-      url_publique: c('url_publique').value.trim(), auth_client: c('auth_client').value }, v,
+      url_publique: c('url_publique').value.trim(), ca_pem: c('ca_pem').value.trim(), auth_client: c('auth_client').value }, v,
       ...OIDC_ROLES.map(([k, , cle]) => ({ [cle]: groupes[k].valeurs() })));
     const sec = v.type_client === 'public' ? undefined : lireSecret(f, `${id}-sec`);
     if (sec && sec !== sec.trim()) { err.textContent = t('oidc.err_secret_espaces'); $(`#${id}-sec`, f).focus(); return; }
@@ -2866,7 +2869,7 @@ function htmlAPropos(ap) {
     <p class="ap-desc">${esc(t('apropos.desc'))}</p>
     <dl class="ap-infos">
       <dt>${esc(t('apropos.auteurs'))}</dt><dd>${esc((ap.auteurs || []).join(` ${t('apropos.et')} `) || '—')}<q class="ap-slogan">${esc(t('apropos.slogan'))}</q><span class="ap-slogan-detail">${esc(ts('apropos.slogan_detail'))}</span></dd>
-      ${ap.ksocle ? `<dt>${esc(t('apropos.ksocle'))}</dt><dd>${lien(ap.url_ksocle, 'ksocle ' + ap.ksocle)}</dd>` : ''}
+      ${ap.ksocle ? `<dt>${esc(t('apropos.ksocle'))}</dt><dd>${lien(ap.url_ksocle, 'ksocle-immuable-app ' + ap.ksocle)}</dd>` : ''}
       <dt>${esc(t('apropos.licence'))}</dt><dd>${lien(ap.url_licence, ap.licence)}</dd>
       <dt>${esc(t('apropos.source'))}</dt><dd>${ap.url_depot ? `<a class="ap-source" href="${esc(ap.url_depot)}" target="_blank" rel="noopener noreferrer">${esc(ap.url_depot.replace(/^https:\/\//, ''))}</a><div class="aide ap-aide">${esc(t('apropos.source_aide'))}</div>` : '<span class="faible">—</span>'}</dd>
       <dt>${esc(t('apropos.releases'))}</dt><dd>${lien(ap.url_releases, t('apropos.releases_lien'))}</dd>

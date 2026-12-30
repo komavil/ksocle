@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""ksocle — bibliothèque commune des applis (sauvegarde .kbak, destinations, accès TOTP / QR / enrôlement, accès
+"""ksocle-immuable-app (paquet Python `ksocle`) — bibliothèque commune des applis (sauvegarde .kbak, destinations, accès TOTP / QR / enrôlement, accès
 scellés sur une appliance, mises à jour, À propos, Ports, écrans communs clair / sombre FR / EN, socle d'administration
 des applis web locales).
 

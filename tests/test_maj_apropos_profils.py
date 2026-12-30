@@ -99,7 +99,7 @@ def test_a_propos_du_socle_porte_la_version_de_ksocle():
     import ksocle
     from ksocle.admin.maj import Maj
     ap = Maj("1.0.0", "o/appli-de-test", "appli-de-test").a_propos()
-    assert ap["ksocle"] == ksocle.__version__ and ap["url_ksocle"] == "https://github.com/komavil/ksocle"
+    assert ap["ksocle"] == ksocle.__version__ and ap["url_ksocle"] == "https://github.com/komavil/ksocle-immuable-app"
     js = open(os.path.join(ksocle.chemin_web(), "socle", "socle.js"), encoding="utf-8").read()
     assert "ap.ksocle" in js and "apropos.ksocle" in js
     i18n = open(os.path.join(ksocle.chemin_web(), "socle", "i18n.js"), encoding="utf-8").read()

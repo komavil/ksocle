@@ -178,7 +178,7 @@ def test_deux_lignes_socle_et_appli():
     h = rendre()
     socle, appli = rangees(h)
     assert "Socle</th>" in socle and "0.0.2" in socle and "Noyau 6.12.74+deb13-amd64" in socle and "ksocle" not in socle
-    assert "konfora</th>" in appli and "1.8.0" in appli and "ksocle 0.6.0" in appli
+    assert "konfora</th>" in appli and "1.8.0" in appli and "ksocle-immuable-app 0.6.0" in appli
     assert "Socle accepté : de 0.0.1 à 0.0.9" in appli
     assert all("vérifiée au démarrage" in x and "Redémarrer sur la version" in x for x in (socle, appli))
     assert h.count('<th scope="col">') == 6 and "note-warn" not in h and "note-danger" not in h

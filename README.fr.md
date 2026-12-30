@@ -1,4 +1,6 @@
-# ksocle
+# ksocle-immuable-app
+
+Dépôt : <https://github.com/komavil/ksocle-immuable-app>. Le paquet Python et le wheel s'appellent `ksocle`.
 
 Bibliothèque Python commune des applis k\* (kbmc, kassette, kigrate, kastel, kstore-vcenter, kyslog, kisk,
 automation, kstore). Une seule implémentation, versionnée, que chaque appli embarque à une version figée.

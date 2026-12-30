@@ -21,7 +21,7 @@ import urllib.parse
 import httpx
 
 from .. import conteneur
-from ..version import PROPRIETAIRE, cle, depot_a_jour
+from ..version import PROJET, PROPRIETAIRE, cle, depot_a_jour
 from . import lecture as _lecture
 from .messages import Refus
 
@@ -106,7 +106,7 @@ class Maj:
                 "depot": self.depot or None, "url_depot": d, "url_releases": d + "/releases" if d else None,
                 "url_licence": d + "/blob/main/LICENSE" if d else "https://www.gnu.org/licenses/agpl-3.0.html",
                 "commande_maj": conteneur.commande(self.mode, self.nom), "image": self.image or None,
-                "mode": self.mode, "ksocle": _version_ksocle(), "url_ksocle": f"https://github.com/{PROPRIETAIRE}/ksocle"}
+                "mode": self.mode, "ksocle": _version_ksocle(), "url_ksocle": f"https://github.com/{PROPRIETAIRE}/{PROJET}"}
 
     def resume(self) -> dict:
         s = self.source()

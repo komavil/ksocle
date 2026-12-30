@@ -48,7 +48,7 @@ def integrer(cible: Path) -> int:
     h = hashlib.sha256(w.read_bytes()).hexdigest()
     (cible / 'KSOCLE').write_text(
         f'{w.name}\nsha256 {h}\n'
-        'Copie figée de ksocle (bibliothèque commune des applis), extraite du wheel ci-dessus par tools/integrer.py.\n'
+        'Copie figée de ksocle-immuable-app (bibliothèque commune des applis, paquet Python ksocle), extraite du wheel ci-dessus par tools/integrer.py.\n'
         'Ne pas modifier ici : corriger ksocle, publier une nouvelle version, relancer tools/integrer.py.\n',
         encoding='utf-8')
     print(f'{cible} : {w.name} {h}')

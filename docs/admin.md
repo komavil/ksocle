@@ -1,4 +1,4 @@
-# Socle d'administration commun — `ksocle.admin` (profil « local »)
+# ksocle-immuable-app — socle d'administration commun, `ksocle.admin` (profil « local »)
 
 > Origine : `site/app/socle/` de kyslog 1.6.0-1.6.2 (repris tel quel par kisk et automation), déplacé dans ksocle 0.1.0.
 > Les chemins `ksocle/admin/X.py` ci-dessous sont devenus `ksocle/admin/X.py`, et `ksocle/web/socle/` est
@@ -196,6 +196,7 @@ Zitadel et d'Okta.
 | `claim_groupes` | 1 à 5 chemins séparés par des virgules : `groups`, `roles`, `realm_access.roles`, `resource_access.{client_id}.roles`, `urn:zitadel:iam:org:project:roles` ; valeur tableau, chaîne ou objet (ses clés) |
 | `claim_utilisateur` | `preferred_username`, `email`, `upn`, `sub` ou autre chemin ; à défaut `email` puis `sub` |
 | `groupes_admin` / `groupes_operateur` / `groupes_lecture` | identifiants (nom, `/chemin`, GUID Entra, rôle) ou `{"id": …, "libelle": …}` ; libellés rendus dans `libelles` |
+| `ca_pem` | autorité privée du fournisseur, certificats PEM (20 000 caractères au plus, clé privée refusée). Renseignée, elle est la seule reconnue, pour la découverte, les clés, le jeton et UserInfo ; vide : autorités par défaut. La chaîne et le nom du serveur sont toujours vérifiés, aucun réglage ne l'évite. La changer demande de ressaisir le secret du client (`acces.oidc_secret_cible`), comme changer d'émetteur |
 | `url_publique` | base de la redirect URI `<base>/auth/callback` et du post-logout `<base>/` ; **obligatoire pour activer** (`acces.oidc_url_publique`) — un réglage d'avant 0.5.0 sans URL publique marche encore (base déduite de la requête) mais le test le signale |
 
 Ancien réglage « Keycloak » (ksocle ≤ 0.4 : ni `fournisseur` ni `type_client`) : relu sans perte comme

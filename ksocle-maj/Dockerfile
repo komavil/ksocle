@@ -12,7 +12,7 @@ LABEL org.opencontainers.image.title="ksocle-maj" \
       org.opencontainers.image.description="Update service for Docker Compose deployments of the k* applications" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.source="https://github.com/komavil/ksocle" \
+      org.opencontainers.image.source="https://github.com/komavil/ksocle-immuable-app" \
       org.opencontainers.image.vendor="Gregory Roche"
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

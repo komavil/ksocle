@@ -79,7 +79,7 @@ def oidc(d: dict | None, defaut_client: str = "") -> dict:
             "portees": str(d.get("scopes") or "openid profile email"),
             "claim_groupes": str(d.get("groups_claim") or "groups"),
             "claim_utilisateur": str(d.get("username_claim") or "preferred_username"), **_tous(d), "libelles": {},
-            "url_publique": str(d.get("public_url") or "")}
+            "url_publique": str(d.get("public_url") or ""), "ca_pem": str(d.get("ca_pem") or "")}
 
 
 def ad(d: dict | None) -> dict:

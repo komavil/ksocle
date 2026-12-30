@@ -150,7 +150,7 @@ def test_source_non_github_gardee():
 
 def test_adresses_par_defaut():
     assert aide.liens_aide('essai', 'fr')['site'] == 'https://github.com/komavil/essai'
-    assert amaj.Maj('0.0.1', 'komavil/essai', 'essai').a_propos()['url_ksocle'] == 'https://github.com/komavil/ksocle'
+    assert amaj.Maj('0.0.1', 'komavil/essai', 'essai').a_propos()['url_ksocle'] == 'https://github.com/komavil/ksocle-immuable-app'
 
 
 # ksocle/version.py : reconnaît l'ancienne valeur par défaut dans une base ou une sauvegarde ; journal : historique

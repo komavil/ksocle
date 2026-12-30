@@ -54,7 +54,7 @@ def metadata(v: str) -> str:
     lignes = ['Metadata-Version: 2.1', 'Name: ksocle', f'Version: {v}',
               'Summary: Common library of the k* apps: .kbak application backup, SMB/NFS/SFTP destinations, TOTP, '
               'updates, About, Ports, shared light/dark FR/EN screens',
-              'Author: Gregory Roche', 'License: AGPL-3.0-or-later',
+              'Project-URL: Source, https://github.com/komavil/ksocle-immuable-app', 'Author: Gregory Roche', 'License: AGPL-3.0-or-later',
               'Classifier: License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)',
               'Classifier: Programming Language :: Python :: 3', 'Requires-Python: >=3.11']
     lignes += [f'Requires-Dist: {d}' for d in DEPENDANCES]

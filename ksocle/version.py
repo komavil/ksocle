@@ -19,6 +19,7 @@ SEMVER = re.compile(r'^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0
 GENERATION = 1
 
 PROPRIETAIRE = 'komavil'
+PROJET = 'ksocle-immuable-app'                 # nom public et dépôt de cette bibliothèque ; le paquet Python reste « ksocle »
 _ANCIEN_PROPRIETAIRE = 'gregoryrochevirt'      # publications d'avant 2026-12-29
 
 

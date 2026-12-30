@@ -1,4 +1,4 @@
-# Changelog — ksocle
+# Changelog — ksocle-immuable-app
 
 ## 0.6.0 — non publiée (branche `socle-separe`)
 
@@ -13,6 +13,8 @@
 - **Accès système** : mot de passe root, shell à la console et SSH ouverts pour une durée, clés, réseaux, bandeau sur toutes les pages ;
   remplace le mode maintenance et le compte `<appli>-ops`. `root_password` au déploiement (OVF, fichier de setup).
 - **Réinitialiser l'appliance** (`SOCLE_REINITIALISER`, `reglages-effacer`, `tables_reglages`) : réglages seuls, ou réglages et données.
+- **OIDC : autorité de certification privée** (`ca_pem`) : fournisseur interne au certificat signé par l'entreprise. Dans la page Accès, la
+  configuration exportée et la reprise. Le secret du client enregistré ne sert plus après un changement d'émetteur ou d'autorité.
 - `coupure-suite` : audit et e-mail après une remise en service à la console.
 - Déclaration : `paquet` (nom du paquet Python du service), `uid=0` (service root), `port_https=443` servi en direct, `assouplir`
   (écarts de l'unité systemd, avec leur raison), `occupe` (ce qu'aucun redémarrage planifié ne doit couper).
@@ -30,6 +32,8 @@
 - Redémarrage accordé (nettoyage, bascule) : aucun travail neuf ne démarre jusqu'à l'arrêt ; levé si le redémarrage est abandonné.
 
 ### Modifié
+- **Nom du projet : `ksocle-immuable-app`**, dépôt <https://github.com/komavil/ksocle-immuable-app> (À propos, page « Système immuable »,
+  métadonnées du wheel, documentation). Paquet Python, wheel, `_vendor/ksocle` et image `ksocle-maj` gardent leur nom.
 - Configuration signée illisible : version valable précédente, sinon alerte ; ce n'est plus pris pour un premier démarrage.
 - `controle` exige `SOCLE_REINITIALISER` et `SOCLE_COULEUR`, refuse `SOCLE_COMPTE_MAINTENANCE` et `<appli>-ops`.
 - Fichier de setup : un secret qui contient un saut de ligne est refusé.

@@ -1,4 +1,4 @@
-# ksocle.appliance : le moteur commun des appliances à deux images
+# ksocle-immuable-app, module `ksocle.appliance` : le moteur commun des appliances à deux images
 
 `ksocle.appliance` porte tout ce qu'une appliance fait de la même façon quelle que soit l'appli : configuration signée,
 premier démarrage, console d'administration, moteur root et sa page « Système immuable », voies de mise en service,

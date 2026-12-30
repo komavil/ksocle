@@ -239,7 +239,7 @@ class Socle:
         a = self.acces
         cles_oidc = ("actif", "fournisseur", "nom_affiche", "emetteur", "client_id", "type_client", "auth_client",
                      "portees", "claim_groupes", "claim_utilisateur", "groupes_admin", "groupes_operateur",
-                     "groupes_lecture", "libelles", "url_publique")
+                     "groupes_lecture", "libelles", "url_publique", "ca_pem")
         cles_ad = ("actif", "serveurs", "starttls", "verifier_tls", "ca_pem", "base_dn", "compte_liaison",
                    "attribut_utilisateur", "groupes_admin", "groupes_operateur", "groupes_lecture")
 
@@ -259,7 +259,7 @@ class Socle:
                      "auth_client": "auto|client_secret_basic|client_secret_post", "portees": "texte",
                      "claim_groupes": "texte", "claim_utilisateur": "texte", "groupes_admin": groupes,
                      "groupes_operateur": groupes, "groupes_lecture": groupes,
-                     "libelles": {"type": "objet", "element": "texte"}, "url_publique": "url"},
+                     "libelles": {"type": "objet", "element": "texte"}, "url_publique": "url", "ca_pem": "PEM"},
             "ad": {"actif": "booléen", "serveurs": {"type": "liste", "element": "ldaps://hôte:636"},
                    "starttls": "booléen", "verifier_tls": "booléen", "ca_pem": "PEM", "base_dn": "texte",
                    "compte_liaison": "texte", "attribut_utilisateur": "sAMAccountName|userPrincipalName|uid|mail",

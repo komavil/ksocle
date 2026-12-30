@@ -1,4 +1,4 @@
-# Intégrer ksocle dans une appli (version figée, constructions hors ligne)
+# Intégrer ksocle-immuable-app dans une appli (version figée, constructions hors ligne)
 
 
 Appliance à deux images : le moteur root, la configuration signée et la page « Système immuable » sont communs,

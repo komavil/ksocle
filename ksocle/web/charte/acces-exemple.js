@@ -106,7 +106,7 @@ const _etat = {
   fonctions: ['comptes', 'totp', 'oidc', 'ad', 'jetons', 'sessions'].filter(f => _fonctions.includes(f) || f === 'comptes' || f === 'sessions'),
   methodes: { local: true, oidc: true, ad: false, passerelle: false },
   oidc: Object.assign({ actif: true, fournisseur: _fourn, nom_affiche: '', emetteur: _preset.emetteur, client_id: 'exemple', type_client: _preset.type_client, auth_client: 'auto', portees: _preset.portees,
-    claim_groupes: _preset.claim_groupes, claim_utilisateur: _preset.claim_utilisateur, url_publique: 'https://exemple.exemple.lan', groupes_admin: [], groupes_operateur: [], groupes_lecture: [], libelles: {}, secret_defini: true },
+    claim_groupes: _preset.claim_groupes, claim_utilisateur: _preset.claim_utilisateur, url_publique: 'https://exemple.exemple.lan', ca_pem: '', groupes_admin: [], groupes_operateur: [], groupes_lecture: [], libelles: {}, secret_defini: true },
   _OIDC_EX[_fourn] || {}),
   oidc_fournisseurs: _FOURNISSEURS,
   ad: { actif: false, serveurs: [], starttls: false, verifier_tls: true, ca_pem: '', base_dn: '', compte_liaison: '', attribut_utilisateur: 'sAMAccountName', groupes_admin: [], groupes_operateur: [], groupes_lecture: [], mot_de_passe_defini: false },
@@ -128,7 +128,7 @@ function _refus(fr, en, status = 422) { const e = new Error(LANGUE === 'fr' ? fr
 /* PUT /api/v1/access/oidc simulé : mêmes refus principaux que acces.poser_oidc */
 function _poserOidc(b) {
   const o = Object.assign({}, _etat.oidc);
-  ['fournisseur', 'nom_affiche', 'emetteur', 'client_id', 'type_client', 'auth_client', 'portees', 'claim_groupes', 'claim_utilisateur', 'url_publique', 'actif'].forEach(k => { if (k in b) o[k] = b[k]; });
+  ['fournisseur', 'nom_affiche', 'emetteur', 'client_id', 'type_client', 'auth_client', 'portees', 'claim_groupes', 'claim_utilisateur', 'url_publique', 'ca_pem', 'actif'].forEach(k => { if (k in b) o[k] = b[k]; });
   if (/[{}]/.test(o.emetteur)) throw _refus('Remplacez les parties {…} du modèle d\'émetteur.', 'Replace the {…} parts of the issuer template.');
   if (o.emetteur && !/^https?:\/\/[^\s/]+/.test(o.emetteur)) throw _refus('emetteur : URL http(s) attendue.', 'emetteur: http(s) URL expected.');
   if (!o.portees.split(' ').includes('openid')) throw _refus('Les portées doivent contenir openid.', 'Scopes must contain openid.');
