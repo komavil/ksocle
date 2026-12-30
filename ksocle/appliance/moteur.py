@@ -914,11 +914,11 @@ def verificateur(utilisateur: str, secret_saisi: str, contexte: dict) -> bool:
     mot de passe change."""
     if not isinstance(secret_saisi, str) or not secret_saisi or len(secret_saisi) > MDP_MAX:
         return False
-    t, ts = time.time(), _confirmation().get('ts')
+    t, mdp = time.time(), _confirmation().get('hash')       # l'empreinte, pas l'heure : juste à la seconde près
     qui = str(utilisateur or '')[:120]
-    jeton = (t, ts, qui)
+    jeton = (t, mdp, qui)
     with _VERROU_ECHECS:
-        _ECHECS[:] = [x for x in _ECHECS if t - x[0] < 300 and x[1] == ts]
+        _ECHECS[:] = [x for x in _ECHECS if t - x[0] < 300 and x[1] == mdp]
         if len(_ECHECS) >= ECHECS_TOUS_MAX or sum(x[2] == qui for x in _ECHECS) >= ECHECS_MAX:
             return False
         _ECHECS.append(jeton)

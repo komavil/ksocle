@@ -447,8 +447,9 @@ def test_mot_de_passe_appliance(env):
     assert f'{NOM}-mdp-appliance' not in json.loads((t / 'etc-app' / 'socle-alertes.json').read_text())
 
 
-def test_verificateur_limite_les_echecs(env):
+def test_verificateur_limite_les_echecs(env, monkeypatch):
     m, _, _ = env
+    monkeypatch.setattr(m.time, 'time', lambda: 1800000000.0)      # tout dans la même seconde (vu sur GitHub)
     m.confirmation_definir('un-mot-de-passe-long', 'test')
     for _ in range(m.ECHECS_MAX):
         assert m.verificateur('x', 'faux', {}) is False

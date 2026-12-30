@@ -171,9 +171,10 @@ def _build() -> str:
 def test_s2_01_cle_de_signature_jamais_sans_phrase_de_passe():
     b = _build()
     assert "--passphrase ''" not in b and '--passphrase ""' not in b
-    # gestes de création de la clé : la doc publique toujours, le fichier des gestes à faire à la main quand il est
-    # présent (hors dépôt public)
-    for f in (RACINE / 'docs' / 'systeme-immuable.md', *RACINE.glob('commandes-*.txt')):
+    # gestes de création de la clé : doc technique et fichier des gestes à faire à la main, absents de la copie publique
+    doc = RACINE / 'docs' / 'systeme-immuable.md'
+    assert doc.is_file() or not (RACINE / '.publication-ignore').is_file()
+    for f in (*([doc] if doc.is_file() else []), *RACINE.glob('commandes-*.txt')):
         cg = f.read_text()
         assert not re.search(r'--export-secret-keys[^\n]*>', cg), f'{f.name} : export en clair de la clé privée'
         assert "--passphrase ''" not in cg and ' sign never' not in cg, f.name
