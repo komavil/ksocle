@@ -5,6 +5,8 @@ destination de sauvegarde, suite d'une remise en service, page Système. Le mote
 import hashlib
 import io
 import json
+import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -185,6 +187,47 @@ def test_destination_propre_a_l_appli(app, monkeypatch, tmp_path, capfd):
         raise ErreurSauvegarde("auth")
     capfd.readouterr()
     assert lance(panne, "lister") == 1 and "destination de sauvegarde" in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("e,code", [(PermissionError(13, "refusé"), 65), (ValueError("réglages"), 65), (sqlite3.DatabaseError("file is not a database"), 65),
+                                    (ConnectionRefusedError(111, "non"), 1), (TimeoutError("nas"), 1)])
+def test_reglages_illisibles_ou_destination_injoignable(app, capfd, e, code):
+    def ouvrir():
+        raise e
+    assert secours("essai", "", argv=["config-destination", "lister"], version="9.9.9", ouvrir=ouvrir) == code
+    err = capfd.readouterr().err
+    assert ("illisibles" in err) == (code == 65) and "Traceback" not in err
+
+
+def test_panne_apres_ouverture_jamais_65(app, capfd):
+    class Nas:
+        def lister(self):
+            raise OSError(5, "montage perdu")
+    assert secours("essai", "", argv=["config-destination", "lister"], version="9.9.9", ouvrir=Nas) == 1
+
+
+def test_base_du_socle_abimee_fermee_ou_occupee(app, monkeypatch, capfd):
+    base = app[0] / "d" / "socle.sqlite"
+    c = sqlite3.connect(base, isolation_level=None)
+    c.execute("PRAGMA journal_mode=DELETE")
+    c.execute("BEGIN EXCLUSIVE")
+    vrai = sqlite3.connect
+    with monkeypatch.context() as x:
+        x.setattr(sqlite3, "connect", lambda *a, **k: vrai(*a, **{**k, "timeout": 0.1}))
+        assert lancer(app, monkeypatch, "lister")[0] == 1                       # occupée : passager
+    c.execute("ROLLBACK")
+    c.close()
+    (app[0] / "d").chmod(0)
+    try:
+        if not os.access(base, os.F_OK):                                        # root passe outre
+            assert lancer(app, monkeypatch, "lister")[0] == 65
+    finally:
+        (app[0] / "d").chmod(0o700)
+    for s in ("-wal", "-shm"):
+        Path(f"{base}{s}").unlink(missing_ok=True)
+    base.write_bytes(b"pas une base" * 900)
+    capfd.readouterr()
+    assert lancer(app, monkeypatch, "lister")[0] == 65 and "illisibles" in capfd.readouterr().err
 
 
 def test_controle_autre_arborescence(tmp_path):

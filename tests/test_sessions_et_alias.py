@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Sessions fermées pour de bon, anciens chemins 1.x aussi stricts que /api/v1, enrôlement TOTP non remplaçable, console root qui
 n'ouvre pas les fichiers du service (revue de l'administration commune, 2026-12-29)."""
+import contextlib
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -161,13 +163,31 @@ FAUX_ROOT = textwrap.dedent('''
 ''')
 
 
+def borne(*cmd, delai=120, input=None, **k):
+    """Commande bornée, tout son groupe arrêté ensuite : refusé (Docker), « unshare --map-auto » laisse un enfant qui garde la sortie
+    ouverte, et subprocess.run n'en revient jamais."""
+    with subprocess.Popen([str(x) for x in cmd], stdin=subprocess.DEVNULL if input is None else subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, start_new_session=True, **k) as p:
+        try:
+            sortie, erreurs = p.communicate(input, timeout=delai)
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(p.pid, signal.SIGKILL)
+    return subprocess.CompletedProcess(cmd, p.returncode, sortie, erreurs)
+
+
+def espaces() -> bool:
+    """Espaces de noms permis ici : d'abord sans --map-auto, qui répond tout de suite."""
+    return (borne('unshare', '--map-root-user', '-m', 'true', delai=20).returncode == 0
+            and borne('unshare', '--map-root-user', '--map-auto', '-m', 'true', delai=20).returncode == 0)
+
+
 def test_console_root_ne_suit_pas_les_liens_du_service():
     prefixe = ['unshare', '--user', '--map-root-user', '--map-auto']
-    if subprocess.run([*prefixe, 'true'], capture_output=True).returncode:
+    if not espaces():
         pytest.skip('espaces de noms utilisateur ou newuidmap absents')
     d = tempfile.mkdtemp(prefix='ksocle-root-')             # les parents de tmp_path sont fermés aux autres comptes
     os.chmod(d, 0o755)
-    r = subprocess.run([*prefixe, sys.executable, '-c', FAUX_ROOT, d], capture_output=True, text=True,
-                       cwd=Path(__file__).resolve().parents[1])
-    subprocess.run([*prefixe, 'rm', '-rf', d], check=True)
+    r = borne(*prefixe, sys.executable, '-c', FAUX_ROOT, d, text=True, cwd=Path(__file__).resolve().parents[1])
+    assert borne(*prefixe, 'rm', '-rf', d).returncode == 0
     assert r.stdout.strip().endswith('bon'), r.stderr[-1500:]
