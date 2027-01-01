@@ -264,7 +264,7 @@ def test_unite_propre_et_entree(rien, tmp_path):
     appliance.declarer(nom="essai", uid=0, depot="org/essai", unite_propre=True, tables_reglages=("essai.db:reglages",))
     assert "essai.service" not in unites.textes() and "essai.service" in unites.activer()
     appliance.declarer(nom="essai", uid=973, depot="org/essai", entree="admin_main")
-    assert "uvicorn app.admin_main:app " in unites.textes()["essai.service"]
+    assert " -m app._vendor.ksocle.serveur app.admin_main:app " in unites.textes()["essai.service"]
     (tmp_path / "appliance/systemd").mkdir(parents=True)
     (tmp_path / "appliance/essai_socle").mkdir()
     (tmp_path / "appliance/systemd/essai.service").write_text("")

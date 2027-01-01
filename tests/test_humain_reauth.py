@@ -91,7 +91,7 @@ def test_jeton_admin_refuse_sur_les_gestes_humains(tmp_path, methode, chemin, co
 def test_jeton_garde_ses_usages(tmp_path):
     """Lecture d'état et gestes de service restent permis au jeton (supervision, intégrations)."""
     from fastapi.testclient import TestClient
-    app, socle = _socle(tmp_path / 'd')
+    app, socle = _socle(tmp_path / 'd', reauth_passerelle=True)
     try:
         with TestClient(app) as c:
             j = _jeton(c)
@@ -107,7 +107,7 @@ def test_jeton_garde_ses_usages(tmp_path):
 
 def test_regles_humaines_de_l_appli(tmp_path):
     from fastapi.testclient import TestClient
-    app, socle = _socle(tmp_path / 'd')
+    app, socle = _socle(tmp_path / 'd', reauth_passerelle=True)
     socle.humains.append((('POST',), '/api/v1/plans/', False))
 
     @app.post('/api/v1/plans/{n}/approve')
@@ -247,8 +247,10 @@ def test_routes_passerelle_refusee_sans_reglage(tmp_path):
     app, socle = _socle(tmp_path / 'd')
     try:
         with TestClient(app) as c:
-            c.post('/api/v1/access/local', json={'username': 'compte-test', 'password': MDP, 'confirmation': MDP,
-                                                 'role': 'reader'}, headers=H)
+            r = c.post('/api/v1/access/local', json={'username': 'refuse', 'password': MDP, 'confirmation': MDP, 'role': 'reader'},
+                       headers=H)
+            assert r.status_code == 403 and r.json()['key'] == 'auth.reauth_passerelle'       # confirmer_acces : vrai par défaut
+            socle.acces.creer_local('compte-test', MDP, 'reader', False)
             for m, chemin, corps in (('DELETE', '/api/v1/access/local/compte-test', {}),
                                      ('POST', '/api/v1/config/apply', {'id': 'x'}),
                                      ('POST', '/api/v1/access/sessions/close', {})):

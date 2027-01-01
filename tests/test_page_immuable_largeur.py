@@ -142,3 +142,17 @@ for (const forcer of [false, true]) {
 return [w.ENVOIS, [...d.querySelectorAll('.toast')].map(x => x.textContent).join(' ')];""")
     assert envois == [['POST', '/api/v1/immuable/eteindre', {'machine': 'appli-01a', 'secret': 'bon', 'forcer': x}] for x in (False, True)]
     assert "la machine s'arrête" in dit
+
+
+@pytest.mark.parametrize('etape, garde, ote', [('maj', '#im-src', ()), ('syslog', '#im-sl', ('#im-dist', '[data-voir]'))])
+def test_etape_de_l_assistant_une_seule_carte(nav, etape, garde, ote):
+    """Étapes « Mises à jour » et « Syslog » : leur réglage seul, ni « Éteindre » ni « Réinitialiser »."""
+    f = ouvrir(nav, 1280, 'clair', 'fr')
+    vus = f.js(f"""const w = document.getElementById('f').contentWindow, d = w.document, app = d.createElement('div');
+d.getElementById('im-zone').id = 'avant'; d.body.append(app);
+w.ecranImmuable(app, {{ etape: '{etape}', integre: true, signal: null, actif: () => true, intervalle() {{}}, surNettoyage() {{}} }});
+for (let i = 0; i < 100 && !app.querySelector('[data-crt]'); i++) await new Promise(r => setTimeout(r, 50));
+const vu = s => [...app.querySelectorAll(s)].some(e => e.getClientRects().length);
+return {{ cartes: [...app.querySelectorAll('.card')].filter(e => e.getClientRects().length).length, titre: vu('h1'),
+  garde: vu('{garde}'), ote: {list(ote)!r}.filter(vu), danger: vu('[data-eteindre], [data-reinit]') }};""")
+    assert vus == {'cartes': 1, 'titre': False, 'garde': True, 'ote': [], 'danger': False}, vus

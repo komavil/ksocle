@@ -261,6 +261,7 @@ def test_import_refuse(appli):
 def test_roles(appli):
     from fastapi.testclient import TestClient
     app, socle, _ = appli
+    socle.appli.reauth_passerelle = True                # jetons créés par la passerelle
     with TestClient(app) as c:
         jetons = {}
         for role in ('reader', 'operator'):

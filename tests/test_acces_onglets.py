@@ -28,7 +28,7 @@ def _socle(tmp_path, acces=None):
     from ksocle.admin import Appli, Socle
     d = tmp_path / 'd'
     d.mkdir(parents=True, exist_ok=True)
-    socle = Socle(Appli(nom='essai', version='1.0.0', donnees=d, base=d / 'essai.sqlite', cle_passerelle='cle-test',
+    socle = Socle(Appli(nom='essai', version='1.0.0', donnees=d, base=d / 'essai.sqlite', cle_passerelle='cle-test', reauth_passerelle=True,
                         acces=acces))
     app = FastAPI()
     socle.installer(app)

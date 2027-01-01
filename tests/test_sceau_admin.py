@@ -95,8 +95,8 @@ def m(tmp_path, monkeypatch):
     assert r.status_code == 200, r.text
     r = connexion(c)
     assert r.status_code == 200, r.text
-    assert c.post("/api/v1/access/local", json={"username": "lecteur", "password": MDP + "2", "role": "reader"}).status_code == 200
-    r = c.post("/api/v1/access/tokens", json={"name": "sonde", "role": "reader", "days": 30})
+    assert c.post("/api/v1/access/local", json={"username": "lecteur", "password": MDP + "2", "role": "reader", "reauth_password": MDP}).status_code == 200
+    r = c.post("/api/v1/access/tokens", json={"name": "sonde", "role": "reader", "days": 30, "reauth_password": MDP})
     assert r.status_code == 200, r.text
     m.jeton = r.json()["valeur"]
     foi = sceau.lire_document(m.sys.copie)
@@ -123,8 +123,8 @@ def test_mot_de_passe_change(m):
 def test_totp_retire_ou_remplace(m):
     c = m.demarrer()
     connexion(c)
-    sec = c.post("/api/v1/me/totp/start", json={}).json()["totp_secret"]
-    assert c.post("/api/v1/me/totp/enable", json={"code": totp_a(sec, int(time.time()))}).status_code == 200
+    sec = c.post("/api/v1/me/totp/start", json={"password": MDP}).json()["totp_secret"]
+    assert c.post("/api/v1/me/totp/enable", json={"code": totp_a(sec, int(time.time())), "password": MDP}).status_code == 200
     for ordre in ("UPDATE socle_comptes SET totp_secret=NULL, totp_etat='off'",
                   "UPDATE socle_comptes SET totp_secret='JBSWY3DPEHPK3PXP'", "UPDATE socle_comptes SET totp_etat='pending'"):
         m.alertes.clear()
@@ -269,7 +269,7 @@ def test_changements_normaux_gardes_au_redemarrage(m):
     connexion(c)
     assert c.post("/api/v1/me/password", json={"current": MDP, "password": MDP + "-3", "confirmation": MDP + "-3"}).status_code == 200
     connexion(c, mdp=MDP + "-3")
-    assert c.post("/api/v1/access/local", json={"username": "second", "password": MDP, "role": "admin"}).status_code == 200
+    assert c.post("/api/v1/access/local", json={"username": "second", "password": MDP, "role": "admin", "reauth_password": MDP + "-3"}).status_code == 200
     c = m.demarrer()
     assert connexion(c, mdp=MDP + "-3").status_code == 200 and connexion(c, "second").json()["role"] == "admin"
     assert not m.alertes
@@ -279,7 +279,7 @@ def test_changement_annule_si_la_copie_ne_s_ecrit_pas(m):
     c = m.demarrer()
     connexion(c)
     m.sys.panne = True
-    r = c.post("/api/v1/access/local", json={"username": "second", "password": MDP, "role": "admin"})
+    r = c.post("/api/v1/access/local", json={"username": "second", "password": MDP, "role": "admin", "reauth_password": MDP})
     assert r.status_code == 503 and r.json()["key"] == "sceau.abandon"
     m.sys.panne = False
     assert connexion(c, "second").status_code == 401 and connexion(c).status_code == 200

@@ -10,6 +10,7 @@ import json
 import logging
 import secrets
 import time
+import re
 import urllib.parse
 
 import pytest
@@ -133,7 +134,7 @@ def _socle(tmp_path, fournisseur=None):
     from ksocle.admin import Appli, Socle
     d = tmp_path / 'd'
     d.mkdir(parents=True, exist_ok=True)
-    socle = Socle(Appli(nom='essai', version='1.0.0', donnees=d, base=d / 'essai.sqlite', cle_passerelle='cle-test'))
+    socle = Socle(Appli(nom='essai', version='1.0.0', donnees=d, base=d / 'essai.sqlite', cle_passerelle='cle-test', reauth_passerelle=True))
     if fournisseur:
         socle.acces.transport_oidc = httpx.MockTransport(fournisseur)
     app = FastAPI()
@@ -157,9 +158,13 @@ def _connexion(c, f, suivant='/'):
     return c.get('/auth/callback', params={'code': code, 'state': etat}, follow_redirects=False)
 
 
-def _erreur(r):
-    assert r.status_code == 302 and r.headers['location'].startswith('/?erreur=')
-    return urllib.parse.unquote_plus(r.headers['location'].split('=', 1)[1])
+def _erreur(c, r):
+    """L'adresse ne porte qu'une référence ; le motif vient du serveur, une seule fois."""
+    assert r.status_code == 302 and re.fullmatch(r'/\?erreur=[\w-]{16}', r.headers['location'])
+    lire = lambda: c.get('/api/v1/auth/methods' + r.headers['location'][1:]).json().get('erreur_retour')      # noqa: E731
+    motif = lire()
+    assert motif and lire() is None
+    return motif
 
 
 # ---------------------------------------------------------------------- claims (Python pur)
@@ -376,7 +381,7 @@ def _pret(tmp_path, **k):
 def test_id_token_refuse(tmp_path, cas, attendu):
     f, socle, c = _pret(tmp_path)
     f.surcharge = cas
-    msg = _erreur(_connexion(c, f))
+    msg = _erreur(c, _connexion(c, f))
     assert 'id_token' in msg and attendu in msg.lower(), msg
     assert c.get('/api/v1/me').status_code == 401
     c.__exit__(None, None, None)
@@ -394,16 +399,16 @@ def test_horloge_tolerance_60_s(tmp_path):
 def test_signature_algorithme_et_cle(tmp_path):
     f, socle, c = _pret(tmp_path)
     f.cle_signature = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    assert 'signature' in _erreur(_connexion(c, f)).lower()
+    assert 'signature' in _erreur(c, _connexion(c, f)).lower()
     f.cle_signature = None
     # authentik sans clé de signature : HS256 avec le secret du client -> refus explicite
     f.alg = 'HS256'
-    assert 'HS256' in _erreur(_connexion(c, f))
+    assert 'HS256' in _erreur(c, _connexion(c, f))
     f.alg = 'RS256'
     # alg « none » : jamais
     f.jeton = lambda q: jwt.encode({'iss': f.emetteur, 'aud': 'essai', 'sub': 'x', 'iat': int(time.time()),
                                     'exp': int(time.time()) + 60, 'nonce': q['nonce']}, None, algorithm='none')
-    assert 'non admis' in _erreur(_connexion(c, f))
+    assert 'non admis' in _erreur(c, _connexion(c, f))
     c.__exit__(None, None, None)
     socle.stock.fermer()
 
@@ -424,9 +429,9 @@ def test_state_usage_unique_et_inconnu(tmp_path):
     code, etat = f.autoriser(r.headers['location'])
     assert c.get('/auth/callback', params={'code': code, 'state': etat}, follow_redirects=False).headers['location'] == '/'
     f.codes[code] = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers['location']).query))
-    assert 'invalide ou expiré' in _erreur(c.get('/auth/callback', params={'code': code, 'state': etat},
+    assert 'invalide ou expiré' in _erreur(c, c.get('/auth/callback', params={'code': code, 'state': etat},
                                                  follow_redirects=False))
-    assert 'invalide ou expiré' in _erreur(c.get('/auth/callback', params={'code': 'x', 'state': 'inconnu'},
+    assert 'invalide ou expiré' in _erreur(c, c.get('/auth/callback', params={'code': 'x', 'state': 'inconnu'},
                                                  follow_redirects=False))
     c.__exit__(None, None, None)
     socle.stock.fermer()
@@ -437,7 +442,7 @@ def test_pkce_et_redirect_uri_fixes(tmp_path):
     r = c.get('/auth/oidc', follow_redirects=False)
     code, etat = f.autoriser(r.headers['location'])
     socle.acces._etats[etat]['verif'] = 'autre-verificateur'            # code volé rejoué sans le bon vérificateur
-    assert 'HTTP 400' in _erreur(c.get('/auth/callback', params={'code': code, 'state': etat}, follow_redirects=False))
+    assert 'HTTP 400' in _erreur(c, c.get('/auth/callback', params={'code': code, 'state': etat}, follow_redirects=False))
     # la redirect URI du retour est celle mémorisée avec le state, pas celle de l'en-tête Host du retour
     socle.stock.poser('oidc', {**socle.stock.reglage('oidc'), 'url_publique': ''})
     r = c.get('/auth/oidc', headers={'host': 'essai.exemple.lan'}, follow_redirects=False)
@@ -454,7 +459,7 @@ def test_mixup_iss_et_suivant(tmp_path):
     f, socle, c = _pret(tmp_path)
     r = c.get('/auth/oidc', follow_redirects=False)
     code, etat = f.autoriser(r.headers['location'])
-    assert 'invalide' in _erreur(c.get('/auth/callback', params={'code': code, 'state': etat,
+    assert 'invalide' in _erreur(c, c.get('/auth/callback', params={'code': code, 'state': etat,
                                                                  'iss': 'https://autre.lan'}, follow_redirects=False))
     for mauvais in ('//pirate.lan', 'https://pirate.lan', '/\\pirate.lan'):
         assert _connexion(c, f, mauvais).headers['location'] == '/'
@@ -475,10 +480,10 @@ def test_decouverte_emetteur_different(tmp_path):
 def test_groupe_absent_et_depassement_entra(tmp_path, caplog):
     f, socle, c = _pret(tmp_path)
     f.claims = {'preferred_username': 'carole', 'groups': ['autre']}
-    assert 'Aucun groupe ou rôle OIDC' in _erreur(_connexion(c, f))
+    assert 'Aucun groupe ou rôle OIDC' in _erreur(c, _connexion(c, f))
     f.claims = {'preferred_username': 'carole', '_claim_names': {'groups': 'src1'},
                 '_claim_sources': {'src1': {'endpoint': 'https://graph.microsoft.com/v1.0/x'}}}
-    assert 'overage' in _erreur(_connexion(c, f))
+    assert 'overage' in _erreur(c, _connexion(c, f))
     refus = [e for e in socle.audit.lister(limite=50)['entrees'] if e['action'] == 'auth.refus']
     assert len(refus) == 2 and refus[0]['acteur'] == 'carole'
     c.__exit__(None, None, None)
@@ -489,7 +494,7 @@ def test_userinfo_sub_different_ignore(tmp_path):
     f, socle, c = _pret(tmp_path)
     f.claims = {'preferred_username': 'alice'}
     f.info = {'sub': 'quelqu-un-d-autre', 'groups': ['dl-essai-admins']}
-    assert 'Aucun groupe' in _erreur(_connexion(c, f))
+    assert 'Aucun groupe' in _erreur(c, _connexion(c, f))
     f.info = {'sub': 'u-123', 'groups': ['dl-essai-admins'], 'preferred_username': 'remplace'}
     assert _connexion(c, f).headers['location'] == '/'
     assert c.get('/api/v1/me').json()['utilisateur'] == 'alice'      # l'id_token garde la priorité
@@ -683,7 +688,7 @@ def test_login_csrf_lien_de_retour_d_un_autre_navigateur(tmp_path):
     assert 'samesite=lax' in r.headers['set-cookie'].lower() and 'path=/auth/' in r.headers['set-cookie'].lower()
     code, etat = f.autoriser(r.headers['location'])
     with TestClient(attaquant.app, base_url=BASE, headers=FR) as victime:
-        msg = _erreur(victime.get('/auth/callback', params={'code': code, 'state': etat}, follow_redirects=False))
+        msg = _erreur(victime, victime.get('/auth/callback', params={'code': code, 'state': etat}, follow_redirects=False))
         assert 'invalide' in msg and victime.get('/api/v1/me').status_code == 401
     # le state n'est pas consommé par l'essai de la victime : le vrai navigateur termine sa connexion
     assert attaquant.get('/auth/callback', params={'code': code, 'state': etat},
@@ -750,7 +755,7 @@ def test_reponse_trop_grande_et_point_http(tmp_path):
         return vrai(req)
     socle.acces.transport_oidc = httpx.MockTransport(gros)
     socle.acces._meta.clear()
-    assert 'trop grande' in _erreur(_connexion(c, f))
+    assert 'trop grande' in _erreur(c, _connexion(c, f))
     socle.acces.transport_oidc = httpx.MockTransport(f)
     meta = f.meta
     f.meta = lambda: {**meta(), 'token_endpoint': 'http://idp-distant.exemple.lan/token'}
@@ -789,12 +794,12 @@ def test_jwks_mal_forme_cle_enc_et_sans_kid(tmp_path):
 def test_azp_present_et_iss_exige(tmp_path):
     f, socle, c = _pret(tmp_path)
     f.surcharge = {'azp': 'autre-client'}
-    assert 'azp' in _erreur(_connexion(c, f))
+    assert 'azp' in _erreur(c, _connexion(c, f))
     f.surcharge = {}
     meta = f.meta
     f.meta = lambda: {**meta(), 'authorization_response_iss_parameter_supported': True}
     socle.acces._meta.clear()
-    assert 'invalide' in _erreur(_connexion(c, f))                 # iss annoncé mais absent du retour
+    assert 'invalide' in _erreur(c, _connexion(c, f))                 # iss annoncé mais absent du retour
     r = c.get('/auth/oidc', follow_redirects=False)
     code, etat = f.autoriser(r.headers['location'])
     r = c.get('/auth/callback', params={'code': code, 'state': etat, 'iss': f.emetteur}, follow_redirects=False)
@@ -806,8 +811,8 @@ def test_azp_present_et_iss_exige(tmp_path):
 def test_erreur_du_retour_jamais_reflechie(tmp_path):
     f, socle, c = _pret(tmp_path)
     r = c.get('/auth/callback', params={'error': '<b>Appelez le 0800</b>'}, follow_redirects=False)
-    assert '0800' not in _erreur(r)
-    assert 'access_denied' in _erreur(c.get('/auth/callback', params={'error': 'access_denied'}, follow_redirects=False))
+    assert '0800' not in _erreur(c, r)
+    assert 'access_denied' in _erreur(c, c.get('/auth/callback', params={'error': 'access_denied'}, follow_redirects=False))
     c.__exit__(None, None, None)
     socle.stock.fermer()
 

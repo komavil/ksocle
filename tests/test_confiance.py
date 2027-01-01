@@ -134,8 +134,8 @@ def test_tout_effacer_puis_revenir(m):
 
 def test_code_totp_ne_confirme_pas(m):
     """La clé TOTP est lisible par le service : un code n'est pas une preuve pour root."""
-    sec = m.c.post("/api/v1/me/totp/start", json={}).json()["totp_secret"]
-    assert m.c.post("/api/v1/me/totp/enable", json={"code": totp_a(sec, int(time.time()))}).status_code == 200
+    sec = m.c.post("/api/v1/me/totp/start", json={"password": MDP}).json()["totp_secret"]
+    assert m.c.post("/api/v1/me/totp/enable", json={"code": totp_a(sec, int(time.time())), "password": MDP}).status_code == 200
     assert root(m) and not root(m, mdp=totp_a(sec, int(time.time())))
     r = creer(m.c, preuve=totp_a(sec, int(time.time()) + 30))
     assert r.status_code == 401 and r.json()["key"] == "auth.reauth_mdp"
