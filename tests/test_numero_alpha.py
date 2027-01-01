@@ -149,7 +149,7 @@ def test_source_non_github_gardee():
 
 
 def test_adresses_par_defaut():
-    assert aide.liens_aide('essai', 'fr')['site'] == 'https://github.com/komavil/essai'
+    assert aide.liens_aide('essai', 'fr')['site'] == 'https://komavil.eu/fr/essai/'
     assert amaj.Maj('0.0.1', 'komavil/essai', 'essai').a_propos()['url_ksocle'] == 'https://github.com/komavil/ksocle-immuable-app'
 
 

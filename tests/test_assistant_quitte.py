@@ -134,3 +134,27 @@ def test_bibliotheque_absente_dite_au_demarrage():
     from ksocle import paresse
     with pytest.raises(ModuleNotFoundError):
         paresse.module('module_qui_n_existe_pas')
+
+
+def etape_acces(s):
+    return next(e for e in s.assistant.etat()['etapes'] if e['id'] == 'acces')
+
+
+def test_etape_acces_faite_sans_l_assistant_de_premier_demarrage(tmp_path):
+    """Compte venu de l'OVF : la pastille restait à 0/5 alors que le compte et sa double authentification étaient là."""
+    from ksocle.assistant import Assistant
+    s = Socle(Appli('essai', '1.0.0', tmp_path, tmp_path / 'e.db'))
+    try:
+        assert not etape_acces(s)['fait']                                     # aucun compte
+        for totp, fait in (('pending', False), ('choix', False), ('off', True), ('on', True)):
+            s.stock.ecrire('DELETE FROM socle_comptes')
+            s.stock.ecrire("INSERT INTO socle_comptes(utilisateur, hash, role, totp_etat, cree, origine) VALUES ('chef', 'x', 'admin', ?, 0, 'ovf')", (totp,))
+            assert etape_acces(s)['fait'] is fait, totp
+        assert s.assistant.etat()['faits'] == 1 and etape_acces(s)['auto']
+        s.stock.ecrire("INSERT INTO socle_comptes(utilisateur, hash, role, totp_etat, cree) VALUES ('autre', 'x', 'admin', 'pending', 0)")
+        assert not etape_acces(s)['fait']                                     # un administrateur sans la sienne
+        s.stock.ecrire("UPDATE socle_comptes SET role='lecture' WHERE utilisateur='autre'")
+        s.etapes_assistant(Assistant.communes('reseau', 'acces'))             # étapes choisies par l'appli : même contrôle
+        assert etape_acces(s)['fait']
+    finally:
+        s.stock.fermer()

@@ -36,3 +36,21 @@ def test_code_puis_remise_a_zero(app, capsys):
         assert lancer(app, *a) == 0
         codes.append(re.search(r"([0-9A-F]{4}(-[0-9A-F]{4}){3})", capsys.readouterr().out)[1])
     assert codes[0] == codes[1] != codes[2]
+
+
+def test_reponse_normale_sans_echec_au_journal(app, capsys, monkeypatch):
+    """Demandée par le moteur : 0 et la réponse sur la sortie d'erreur ; à la console, le code lui-même."""
+    from ksocle.admin.stockage import Stockage
+
+    def vu(*a):
+        rc = lancer(app, *a)
+        return rc, capsys.readouterr().err.splitlines()[-1]
+    monkeypatch.setenv("KSOCLE_REPONSE", "1")
+    assert vu("enroll-code") == (0, "ksocle-reponse 1")                    # service jamais démarré
+    assert vu("config-destination", "lister") == (0, "ksocle-reponse 69")
+    st = Stockage(app / "d" / "socle.sqlite")
+    st.ecrire("INSERT INTO socle_comptes(utilisateur, hash, role, cree) VALUES('chef', 'x', 'admin', 1)")
+    st.fermer()
+    assert vu("enroll-code") == (0, "ksocle-reponse 3")
+    monkeypatch.delenv("KSOCLE_REPONSE")
+    assert lancer(app, "enroll-code") == 3 and "ksocle-reponse" not in capsys.readouterr().err

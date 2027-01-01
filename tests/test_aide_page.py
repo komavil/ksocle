@@ -217,13 +217,13 @@ def test_clavier(nav):
         pg.wait_for_selector('.ks-aide-menu', state='hidden', timeout=2000)
         assert pg.evaluate("!document.querySelector('.ks-aide').contains(document.activeElement)")
         # Entrée suit le lien dans un nouvel onglet, sans window.opener (page servie localement : aucun accès réseau)
-        c.route('https://github.com/**', lambda r: r.fulfill(status=200, content_type='text/html', body='<!DOCTYPE html><p>ok</p>'))
+        c.route('https://komavil.eu/**', lambda r: r.fulfill(status=200, content_type='text/html', body='<!DOCTYPE html><p>ok</p>'))
         pg.locator('.ks-aide-btn').focus()
         pg.keyboard.press('Enter')
         with c.expect_page() as onglet:
             pg.keyboard.press('Enter')
         onglet.value.wait_for_load_state()
-        assert onglet.value.url == 'https://github.com/komavil/exemple'
+        assert onglet.value.url == 'https://komavil.eu/en/exemple/'
         assert onglet.value.evaluate('window.opener') is None        # noopener
         onglet.value.close()
         pg.wait_for_selector('.ks-aide-menu', state='hidden', timeout=2000)
@@ -296,7 +296,7 @@ def test_adresses_du_serveur_et_surcharges_page(nav):
         pg.evaluate("""() => { SOCLE.aide = { site: 'https://www.exemple.org/{langue}/{appli}/', prerequis: null,
                                                documentation: 'javascript:alert(1)' }; socleAide(null); }""")
         ids = pg.eval_on_selector_all('.ks-aide-item', 'l => l.map(a => [a.dataset.aide, a.href])')
-        assert ids == [['site', 'https://www.exemple.org/fr/exemple/'], ['kb', 'https://github.com/komavil/exemple/issues']]
+        assert ids == [['site', 'https://www.exemple.org/fr/exemple/'], ['kb', 'https://komavil.eu/fr/exemple/kb/']]
         pg.evaluate("() => { SOCLE.aide = false; }")
         assert pg.evaluate('socleAide(null)') is None
         assert not erreurs, erreurs

@@ -198,3 +198,19 @@ def test_controle_des_failles_resultat_abime(tmp_path, monkeypatch):
         with pytest.raises(asyncio.CancelledError):
             asyncio.run(s.securite.boucle())
     assert vus == ["planifie"] * 3
+
+
+def test_destination_locale_sans_hote_sur_une_appliance(site):
+    """Une appliance n'a pas d'hôte : ni « monté par l'hôte », ni « Dossier du conteneur »."""
+    from playwright.sync_api import sync_playwright
+    url, _ = site
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(locale="fr-FR", bypass_csp=True)          # la CSP refuserait wait_for_function dès sa deuxième lecture
+        pg.goto(url)
+        pg.wait_for_function("typeof formDestination === 'function' && METHODES")
+        textes = pg.evaluate("""() => [true, false].map(a => { METHODES = { ...METHODES, appliance: a };
+          const z = document.createElement('div'); formDestination(z, null, false); return z.textContent; })""")
+        b.close()
+    assert "disque de données de l'appliance" in textes[0] and "hôte)" not in textes[0] and "conteneur" not in textes[0]
+    assert "monté par l'hôte" in textes[1]

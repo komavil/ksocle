@@ -10,17 +10,17 @@ import pytest
 import ksocle
 from ksocle.aide import BASE_DEFAUT, ENTREES, ErreurAide, langue_de, liens_aide, liens_aide_langues, masquer
 
-K = 'https://github.com/komavil'
+K = 'https://komavil.eu'
 
 
 def test_defauts_fr_en():
     assert BASE_DEFAUT == K and ENTREES == ('site', 'prerequis', 'documentation', 'kb')
     assert liens_aide('monappli', 'fr') == {
-        'site': f'{K}/monappli', 'prerequis': f'{K}/monappli/blob/main/README.fr.md#installation',
-        'documentation': f'{K}/monappli/blob/main/README.fr.md', 'kb': f'{K}/monappli/issues'}
+        'site': f'{K}/fr/monappli/', 'prerequis': f'{K}/fr/monappli/prerequis/',
+        'documentation': f'{K}/fr/manuels/monappli/', 'kb': f'{K}/fr/monappli/kb/'}
     assert liens_aide('monappli', 'en') == {
-        'site': f'{K}/monappli', 'prerequis': f'{K}/monappli/blob/main/README.md#installation',
-        'documentation': f'{K}/monappli/blob/main/README.md', 'kb': f'{K}/monappli/issues'}
+        'site': f'{K}/en/monappli/', 'prerequis': f'{K}/en/monappli/requirements/',
+        'documentation': f'{K}/en/manuals/monappli/', 'kb': f'{K}/en/monappli/kb/'}
     assert list(liens_aide('monappli', 'fr')) == list(ENTREES)                    # ordre du menu
     assert liens_aide('monappli', 'fr-FR') == liens_aide('monappli', 'fr')
     assert liens_aide('monappli', 'de') == liens_aide('monappli', 'en') == liens_aide('monappli', None)
@@ -33,7 +33,7 @@ def test_base_propre():
     l = liens_aide('monappli', 'fr', base='https://docs.exemple.org/produits/')
     assert l['site'] == 'https://docs.exemple.org/produits/fr/monappli/'
     assert l['documentation'] == 'https://docs.exemple.org/produits/fr/manuels/monappli/'
-    assert liens_aide('monappli', 'en', base='  ')['site'] == f'{K}/monappli'       # vide = défaut
+    assert liens_aide('monappli', 'en', base='  ')['site'] == f'{K}/en/monappli/'       # vide = défaut
     for b in ('http://docs.exemple.org', 'https://docs.exemple.org/?x=1', 'https://docs.exemple.org/#a', 'docs.exemple.org'):
         with pytest.raises(ErreurAide):
             liens_aide('monappli', 'fr', base=b)
@@ -46,8 +46,8 @@ def test_surcharges_gabarits_et_par_langue():
     fr, en = liens_aide('monappli', 'fr', surcharges=s), liens_aide('monappli', 'en', surcharges=s)
     assert fr['site'] == 'https://www.exemple.org/fr/monappli/' and en['site'] == 'https://www.exemple.org/en/monappli/'
     assert fr['documentation'] == 'https://doc.exemple.org/fr/guide/' and en['documentation'] == 'https://doc.exemple.org/en/guide/'
-    assert fr['kb'] == 'https://kb.exemple.org/fr/' and en['kb'] == f'{K}/monappli/issues'      # langue absente = défaut
-    assert fr['prerequis'] == f'{K}/monappli/blob/main/README.fr.md#installation'
+    assert fr['kb'] == 'https://kb.exemple.org/fr/' and en['kb'] == f'{K}/en/monappli/kb/'      # langue absente = défaut
+    assert fr['prerequis'] == f'{K}/fr/monappli/prerequis/'
 
 
 def test_entree_masquee():
@@ -134,7 +134,7 @@ def test_cle_aide_dans_methods_et_about(tmp_path):
             assert m.json()['aide'] == {'fr': liens_aide('essai', 'fr'), 'en': liens_aide('essai', 'en')}
             a = c.get('/api/v1/about')                           # publique, sans session
             assert a.status_code == 200 and a.json()['aide'] == m.json()['aide']
-            assert a.json()['aide']['en']['documentation'] == f'{K}/essai/blob/main/README.md'
+            assert a.json()['aide']['en']['documentation'] == f'{K}/en/manuals/essai/'
     finally:
         socle.stock.fermer()
 
