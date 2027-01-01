@@ -180,6 +180,8 @@ def test_js_bouton_pastille_et_aria():
                     'aria': "Assistant de configuration : 3 étapes faites sur 7. Ouvrir l'assistant."}
     assert v[1]['cache'] is True and v[1]['pulse'] is False and v[1]['aria'].startswith('Setup wizard: 7 of 7')
     assert v[2]['cache'] is True
+    une = _node("console.log(JSON.stringify([K.etatBouton({total: 5, faits: 1}, 'fr').aria, K.etatBouton({total: 5, faits: 2}, 'fr').aria]))")
+    assert ': 1 étape faite sur 5.' in une[0] and ': 2 étapes faites sur 5.' in une[1]
 
 
 @pytest.mark.skipif(not NODE, reason='node absent')

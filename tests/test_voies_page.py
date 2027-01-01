@@ -161,6 +161,26 @@ def test_redemarrage_complet_interrompt_seulement_si_coche(ouvrir):
     pg.wait_for_function('!VOIES.enCours()', timeout=20000)
 
 
+def test_restauration_en_cours_aucun_redemarrage_propose(ouvrir):
+    pg = ouvrir('intouchable')
+    pg.click('[data-mv="redem"]')
+    pg.wait_for_selector('.mv-forcer .note')
+    assert 'restauration en cours : attendre la fin' in pg.inner_text('.mv-forcer')
+    assert pg.locator('#mv-f').count() == 0 and pg.is_disabled('.dlg button[type="submit"]')
+
+
+def test_restauration_commencee_entre_temps(ouvrir):
+    pg = ouvrir('occupe')
+    pg.click('[data-mv="redem"]')
+    pg.wait_for_selector('#mv-f')
+    pg.check('#mv-f')
+    pg.evaluate("const a = api; window.api = async (c, o) => { if (c.endsWith('/redemarrage')) throw Object.assign(new Error('restauration en cours : attendre la fin'), { status: 409 }); "
+                "const r = await a(c, o); if (c.endsWith('/voie')) r.intouchables = ['restauration en cours']; return r; }; 0")
+    preuve(pg)
+    pg.wait_for_selector('#mv-f', state='detached')
+    assert pg.is_disabled('.dlg button[type="submit"]') and 'restauration en cours' in pg.inner_text('.mv-forcer')
+
+
 def test_travail_commence_entre_temps(ouvrir):
     pg = ouvrir('attente')
     pg.click('[data-mv="redem"]')

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""ksocle.acces : TOTP (vecteurs de la RFC 6238, SHA-1), anti-rejeu, URI otpauth, QR code, code d'enrôlement."""
+"""ksocle.acces : TOTP (vecteurs de la RFC 6238, SHA-1), anti-rejeu, URI otpauth, QR code, code de premier accès."""
 import base64
 import os
 import re

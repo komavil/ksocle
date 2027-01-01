@@ -5,11 +5,17 @@ constat corrigé côté appliance (moteur root, socle commun, unités systemd, c
 Lancer : python3 -m pytest appliance/tests -q (depuis la racine du dépôt)."""
 from __future__ import annotations
 
+import contextlib
 import os
 import re
+import shutil
+import socket
 import subprocess
 import sys
+import tempfile
 import threading
+import time
+from pathlib import Path
 
 import pytest
 
@@ -122,7 +128,8 @@ def test_s1_03_reset_admin_aussi_a_changer(env):
 
 def test_s1_03_service_sans_memoire_wx_ni_canal_vmware():
     s = unite(f'{NOM}.service')['Service']
-    assert s['MemoryDenyWriteExecute'] == 'yes'
+    if not D.unite_propre:                  # service root qui lance ses propres programmes
+        assert s['MemoryDenyWriteExecute'] == 'yes'
     caches = s['InaccessiblePaths'].split()
     assert '-/usr/bin/vmware-rpctool' in caches and '-/usr/lib/x86_64-linux-gnu/libguestlib.so.0' in caches
 
@@ -204,7 +211,7 @@ def test_s2_05_livrables_signes():
     b = _build()
     assert f'signer "$OUT/{NOM}_$V.manifeste"' in b and 'signer "$OUT/SHA256SUMS"' in b
     assert 'gpgv --keyring' in b and '"$OUT/SHA256SUMS.gpg"' in b
-    assert re.search(r'MemoryDenyWriteExecute=yes', b)       # durcissement contrôlé dans l'image (S1-03)
+    assert D.unite_propre or re.search(r'MemoryDenyWriteExecute=yes', b)       # durcissement contrôlé dans l'image (S1-03)
 
 
 def test_s2_05_script_toujours_valide():
@@ -248,15 +255,63 @@ def test_s1_06_compte_du_service_aussi_enferme_que_le_service(env, monkeypatch):
                 'ProtectKernelModules', 'ProtectKernelLogs', 'ProtectControlGroups', 'ProtectClock', 'ProtectHostname',
                 'RestrictSUIDSGID', 'RestrictNamespaces', 'RestrictRealtime', 'LockPersonality', 'SystemCallArchitectures',
                 'ProtectProc', 'PrivateIPC', 'MemoryDenyWriteExecute', 'NoExecPaths', 'UMask'):
-        if cle in D.assouplir:                             # écart du service : jamais étendu aux commandes de root
+        if D.unite_propre:                                 # service root : ses commandes restent enfermées, lui moins
+            assert props[cle] == {'ProtectSystem': 'strict', 'SystemCallArchitectures': 'native', 'ProtectProc': 'invisible', 'UMask': '0077',
+                                  'NoExecPaths': '/ -/usr/lib/klibc'}.get(cle, 'yes'), cle
+        elif cle in D.assouplir:                           # écart du service : jamais étendu aux commandes de root
             assert props[cle] == 'yes', cle
         else:
             assert props[cle] == svc[cle], cle
     # jamais plus large que le service : un complément de l'appli ne profite pas aux commandes de root
-    assert props['SystemCallFilter'] == '@system-service' == svc['SystemCallFilter'].split()[0]
+    assert props['SystemCallFilter'] == '@system-service' and (D.unite_propre or svc['SystemCallFilter'].split()[0] == '@system-service')
     # /tmp en propre même pendant l'arrêt, quand tmp.mount s'arrête déjà
-    assert props['PrivateTmp'] == 'disconnected'
+    assert props['PrivateTmpEx'] == 'disconnected'
     assert props['PrivateNetwork'] == 'yes' and props['RestrictAddressFamilies'] == 'AF_UNIX' and props['ReadWritePaths'] == m.DONNEES_APP
+
+
+def analyse_systemd_run(cmd):
+    """Ce que le vrai systemd-run reproche à cette ligne de commande ('' : rien). Il analyse tout avant de l'envoyer : un faux bus
+    suffit, rien n'est lancé. Obligatoire sur Debian 13 ; sauté ailleurs, avec un avertissement dans le flux GitHub."""
+    exe = shutil.which('systemd-run')
+    v = exe and re.search(r'systemd (\d+)', subprocess.run([exe, '--version'], capture_output=True, text=True, timeout=20).stdout)
+    if not v or int(v.group(1)) < 257:
+        os_release = Path('/etc/os-release').read_text()
+        assert not re.search(r'^VERSION_ID="?13"?$', os_release, re.M) or not re.search(r'^ID=debian$', os_release, re.M), 'paquet systemd absent'
+        print(f'\n::warning::{NOM} : lignes systemd-run non essayées (systemd 257 absent)', file=sys.__stdout__, flush=True)
+        pytest.skip('systemd-run 257 absent')
+    with tempfile.TemporaryDirectory(dir='/tmp') as d, socket.socket(socket.AF_UNIX) as bus:
+        bus.bind(f'{d}/b')
+        bus.listen()
+        bus.settimeout(20)
+
+        def raccrocher():                # muet une seconde : la ligne est analysée avant le premier échange ; puis coupé
+            with contextlib.suppress(OSError):
+                c = bus.accept()[0]
+                time.sleep(1)
+                c.close()
+        fil = threading.Thread(target=raccrocher)
+        fil.start()
+        p = subprocess.run([exe, '--no-ask-password', *cmd[1:]], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL,
+                           env={'PATH': '/usr/bin', 'LC_ALL': 'C', 'DBUS_SYSTEM_BUS_ADDRESS': f'unix:path={d}/b'})
+        fil.join()
+    assert p.returncode, 'le faux bus a répondu'
+    return '' if re.search('Transport endpoint is not connected|Connection reset by peer', p.stderr) else p.stderr.strip()
+
+
+@pytest.mark.parametrize('reseau', [False, True])
+def test_systemd_run_accepte_la_ligne_de_en_compte(env, monkeypatch, reseau):
+    m, _, _ = env
+    vus = []
+    monkeypatch.setattr(m, '_run', lambda cmd, *a, **k: vus.append(cmd) or subprocess.CompletedProcess(cmd, 0, '', ''))
+    m.en_compte(['/usr/bin/true'], 60, env={'A': 'b c'}, reseau=reseau)
+    assert analyse_systemd_run(vus[0]) == ''
+    assert 'PrivateTmp' in analyse_systemd_run([x.replace('PrivateTmpEx', 'PrivateTmp') for x in vus[0]])      # l'analyse a bien lieu
+
+
+def test_systemd_run_accepte_les_autres_proprietes_du_moteur(env):
+    m, _, _ = env
+    l = re.findall(r"'(--property=[A-Za-z]+=[^'{]+)'", Path(m.__file__).read_text())
+    assert l and analyse_systemd_run(['systemd-run', '--wait', *l, 'true']) == ''
 
 
 def test_s1_07_moteur_root_sans_ce_dont_il_ne_se_sert_pas():

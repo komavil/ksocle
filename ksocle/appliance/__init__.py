@@ -21,6 +21,11 @@ class Travail(NamedTuple):
     duree: int | None
 
 
+# annoncé par ksocle (travaux.RESTAURATION) : connu de toute appli sans être déclaré, intouchable
+RESTAURATION = 'restauration_ksocle'
+COMMUNS = {RESTAURATION: Travail('restauration de la sauvegarde de l\'application en cours', 'application backup being restored', 2 * 3600)}
+
+
 @dataclass(frozen=True)
 class Declaration:
     nom: str
@@ -33,13 +38,18 @@ class Declaration:
     module_ctl: str = ''                                # défaut : <paquet>.ctl
     var_donnees: str = ''
     travaux: dict = field(default_factory=dict)
+    intouchables: tuple = ()                            # noms de `travaux` que personne n'interrompt, même en forçant
     reports_max: int = 12
     env: Callable | None = None                         # (adresse, langue, secret) -> dict
-    banniere: Callable | None = None                    # (adresse) -> list[str]
+    banniere: Callable | None = None                    # (adresse) -> {'fr': [[libellé, valeur]], 'en': …}
     actions: tuple = ()
+    actions_intouchables: dict = field(default_factory=dict)     # {action: (fr, en)} : exécutée par root, jamais interrompue non plus
+    actions_page: tuple = ()                            # celles de `actions` que la page peut demander (/immuable/propre/<action>)
     op: Callable | None = None                          # (action, args, confirmer) -> résultat, None = action commune
     ctl: Callable | None = None                         # (commande, args) -> code, None = commande inconnue
-    occupe: Callable | None = None                      # (complet) -> ([(fr, en)] en cours : jamais coupé, [(fr, en)] bloqués)
+    occupe: Callable | None = None                      # (complet[, voie]) -> ([(fr, en)] en cours : jamais coupé, [(fr, en)] bloqués)
+    pause: Callable | None = None                       # (voie, duree) : pause posée pour `duree` secondes, 0 = levée
+    ecarts: dict = field(default_factory=dict)          # {voie jamais permise ou unité laissée en marche: raison}
     entree: str = 'main'                                # module du service dans le paquet : <paquet>.<entree>:app
     unite_propre: bool = False                          # service root : appliance/systemd/<appli>.service est celle de l'appli
     unites: tuple = ()                                  # autres unités exigées actives par le contrôle de santé
@@ -80,7 +90,7 @@ def declarer(**k) -> Declaration:
     for (proto, public), interne in d.redirections.items():
         if proto not in ('tcp', 'udp') or not 1 <= public <= 65535 or not 1024 <= interne <= 65535:
             raise ErreurDeclaration(f'redirection invalide : {proto} {public} -> {interne}')
-    if not re.fullmatch(r'[a-z][a-z0-9_]{0,30}', d.entree or ''):
+    if not re.fullmatch(r'[a-z][a-z0-9_]{0,30}(\.[a-z][a-z0-9_]{0,30}){0,3}', d.entree or ''):
         raise ErreurDeclaration('entree : nom de module Python')
     if d.unite_propre and (d.uid != 0 or d.assouplir):
         raise ErreurDeclaration('unite_propre : service root (uid 0) seulement, sans « assouplir »')
@@ -100,8 +110,18 @@ def declarer(**k) -> Declaration:
         if not re.fullmatch(r'[a-z_]{1,30}', n) or not isinstance(t, Travail) or not t.fr or not t.en \
                 or not (t.duree is None or t.duree > 0):
             raise ErreurDeclaration(f'travail invalide : {n}')
-    if len({t.fr for t in d.travaux.values()}) != len(d.travaux):
-        raise ErreurDeclaration('deux travaux portent le même libellé')
+    if set(d.travaux) & set(COMMUNS) or len({t.fr for t in (*d.travaux.values(), *COMMUNS.values())}) != len(d.travaux) + len(COMMUNS):
+        raise ErreurDeclaration('deux travaux portent le même nom ou le même libellé')
+    if isinstance(d.intouchables, str) or not set(d.intouchables) <= set(d.travaux):
+        raise ErreurDeclaration('intouchables : noms de travaux déclarés')
+    if isinstance(d.actions_page, str) or not set(d.actions_page) <= set(d.actions) - {x for a in d.appelants.values() for x in a}:
+        raise ErreurDeclaration('actions_page : actions du service seulement')
+    for k, v in d.ecarts.items():
+        if not re.fullmatch(r'soft-reboot|[A-Za-z0-9_.-]{1,80}\.service', k) or not str(v).strip():
+            raise ErreurDeclaration(f'ecarts : soft-reboot ou unité de service, avec sa raison ({k!r})')
+    if not set(d.actions_intouchables) <= set(d.actions) or any(
+            not isinstance(v, tuple) or len(v) != 2 or not all(isinstance(x, str) and x.strip() for x in v) for v in d.actions_intouchables.values()):
+        raise ErreurDeclaration('actions_intouchables : {action déclarée: (fr, en)}')
     if d.actions and d.op is None:
         raise ErreurDeclaration('actions déclarées sans « op »')
     if d.sante in d.coupure_garder:

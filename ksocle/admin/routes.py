@@ -24,6 +24,7 @@ from .alertes import DEFAUT as DEFAUT_ALERTES
 from .messages import Refus, langue_requete, texte
 
 LANGUE: contextvars.ContextVar[str] = contextvars.ContextVar("langue", default="en")
+REESSAYER = "60"                      # secondes : refus passager (503)
 LIBELLES_ROLE = {"reader": ("Lecture", "Read-only"), "operator": ("Opérateur", "Operator"),
                  "admin": ("Administrateur", "Administrator")}
 
@@ -127,7 +128,7 @@ def installer(app, socle) -> None:
     # ------------------------------------------------------------------ middleware et erreurs
     @app.exception_handler(Refus)
     async def refus(request: Request, e: Refus):
-        return JSONResponse(e.corps(langue()), status_code=e.code)
+        return JSONResponse(e.corps(langue()), status_code=e.code, headers={"Retry-After": REESSAYER} if e.code == 503 else None)
 
     publiques = PUBLIQUES_SOCLE | socle.publiques
 
@@ -214,7 +215,10 @@ def installer(app, socle) -> None:
     @route("POST", "/api/v1/auth/totp")
     async def login_totp(request: Request):
         c = await _corps(request)
-        return session(request, await th(acc.connexion_totp, str(c.get("ticket", "")), str(c.get("code", "")), _ip(request)))
+        i = await th(acc.connexion_totp, str(c.get("ticket", "")), str(c.get("code", "")), _ip(request), c.get("sans") is True)
+        if i.repris:                                   # assistant quitté à cette étape : fini ici
+            await th(socle.premier_demarrage_fini, False)
+        return session(request, i)
 
     @route("POST", "/api/v1/auth/logout", "/api/acces/deconnexion")
     async def logout(request: Request):
@@ -355,7 +359,7 @@ def installer(app, socle) -> None:
     @route("POST", "/api/v1/setup/totp")
     async def setup_totp(request: Request):
         c = await _corps(request)
-        await th(acc.setup_totp, str(c.get("session", "")), str(c.get("code", "")), _ip(request))
+        await th(acc.setup_totp, str(c.get("session", "")), str(c.get("code", "")), _ip(request), c.get("sans") is True)
         return {"ok": True}
 
     @route("PUT", "/api/v1/setup/access")
@@ -398,7 +402,9 @@ def installer(app, socle) -> None:
     @route("POST", "/api/v1/setup/finish")
     async def setup_finish(request: Request):
         c = await _corps(request)
-        return session(request, await th(acc.setup_finish, str(c.get("session", "")), _ip(request)))
+        i = await th(acc.setup_finish, str(c.get("session", "")), _ip(request))
+        await th(socle.premier_demarrage_fini)
+        return session(request, i)
 
     # ------------------------------------------------------------------ accès & sécurité
     @route("GET", "/api/v1/access", "/api/acces/config")

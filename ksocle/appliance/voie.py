@@ -16,7 +16,11 @@ l'administrateur garde le redémarrage complet (page Système immuable, console,
 pas ce crochet.
 
 La pause est un fichier de /run, que seul root écrit ; il survit à un soft-reboot et expire seul au bout d'une heure : un
-crochet « apres » jamais appelé n'arrête pas l'appli pour toujours."""
+crochet « apres » jamais appelé n'arrête pas l'appli pour toujours.
+
+Version à l'essai (redémarrage complet ou kexec : /run est vide, la pause d'avant a disparu) : un second fichier, essai.json,
+suspend les seuls travaux du service jusqu'à la confirmation de la version ; posé avant le service (premier), levé par le moteur
+(agent). Il ne ferme pas le moteur : un administrateur garde tous ses gestes."""
 from __future__ import annotations
 
 import contextlib
@@ -25,6 +29,7 @@ import json
 import os
 import time
 
+from . import COMMUNS, RESTAURATION
 from . import moteur as m
 
 VOIES = ('services', 'soft-reboot', 'kexec', 'complet')
@@ -55,11 +60,38 @@ def _copies() -> list[tuple[str, int]]:
     return [(os.path.join(m.run_appelant(u), 'pause.json'), u) for u in m.D.appelants]
 
 
+def _ecrire(chemin: str, texte: str, gid: int) -> None:
+    """Dossier root:<gid> 0750 comme chez le moteur (agent.ouvrir), qui peut ne pas avoir encore démarré : illisible pour le
+    service, la pause ne compterait pas."""
+    d = os.path.dirname(chemin)
+    os.makedirs(d, mode=0o750, exist_ok=True)
+    fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fchown(fd, 0, gid)
+        os.fchmod(fd, 0o750)
+    finally:
+        os.close(fd)
+    m.ecrire_sur(chemin, texte, 0o640, gid)
+
+
+def _prevenir(voie: str, duree: float) -> None:
+    """`pause` de la déclaration, une fois la pause posée (`duree` en secondes) puis levée (0). Échec à la pose : rien n'est coupé, la
+    voie est écartée ; à la levée : journal, l'appli compte aussi sur la durée."""
+    if m.D.pause is None:
+        return
+    try:
+        m.D.pause(voie, duree)
+    except Exception as e:  # noqa: BLE001 - code de l'appli
+        if duree:
+            raise
+        m.journal(f'levée de la pause ({voie}) non suivie par l\'appli : {type(e).__name__} : {e}', 'user.err')
+
+
 def _poser(voie: str, duree: float = PAUSE_MAX) -> None:
     t = json.dumps({'voie': voie, 'debut': _horloge(), 'fin': _horloge() + duree})
     for chemin, gid in ((PAUSE, m.GID), *_copies()):
-        os.makedirs(os.path.dirname(chemin), mode=0o750, exist_ok=True)      # propriétaire : le moteur (agent.ouvrir)
-        m.ecrire_sur(chemin, t, 0o640, gid)
+        _ecrire(chemin, t, gid)
+    _prevenir(voie, duree)
     if m.D.appelants:                                        # action d'un autre compte commencée avant la pause : finie d'abord
         with m.serialise('appelants'):
             pass
@@ -70,7 +102,11 @@ ARRET_MAX = 600
 
 
 def fermer_avant_arret() -> None:
-    _poser(ARRET, ARRET_MAX)
+    try:
+        _poser(ARRET, ARRET_MAX)
+    except BaseException:
+        _lever()
+        raise
 
 
 def arret_accorde() -> bool:
@@ -90,9 +126,78 @@ def rouvrir() -> None:
 
 
 def _lever() -> None:
+    voie = str((m.lire_json_sans_lien(PAUSE) or {}).get('voie') or '')
     for chemin, _ in ((PAUSE, 0), *_copies()):
         with contextlib.suppress(FileNotFoundError):
             os.unlink(chemin)
+    _prevenir(voie, 0)
+
+
+ESSAI = 'essai.json'                  # à côté de la pause (ksocle.appliance.travaux)
+ESSAI_MAX = 3900                      # le socle abandonne une version non confirmée avant ce délai
+ESSAI_PAS = 5.0
+
+
+def _essais() -> list[tuple[str, int]]:
+    return [(os.path.join(os.path.dirname(p), ESSAI), g) for p, g in ((PAUSE, m.GID), *_copies())]
+
+
+def a_l_essai() -> bool:
+    """La version démarrée (système ou appli) n'est pas encore confirmée. État illisible : tenue pour à l'essai, ESSAI_MAX au plus."""
+    try:
+        s = m.socle()
+        return bool((s.en_essai() and not s.essais_epuises()) or (s.deux_images() and s._couches().essai_en_cours()))
+    except Exception as e:  # noqa: BLE001
+        m.journal(f'essai de la version illisible : {type(e).__name__} : {e}', 'user.warning')
+        return True
+
+
+def suspendre_essai() -> bool:
+    """Avant le service, à chaque démarrage : travaux suspendus si la version est à l'essai."""
+    if not a_l_essai():
+        lever_essai()
+        return False
+    t = json.dumps({'voie': 'essai', 'debut': _horloge(), 'fin': _horloge() + ESSAI_MAX})
+    for chemin, gid in _essais():
+        _ecrire(chemin, t, gid)
+    m.journal('version à l\'essai : travaux suspendus jusqu\'à sa confirmation')
+    return True
+
+
+def lever_essai() -> bool:
+    """Vrai si une suspension était posée."""
+    levee = False
+    for chemin, _ in _essais():
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(chemin)
+            levee = True
+    return levee
+
+
+def suivre_essai() -> None:
+    """Fil du moteur, démarré avec lui (avant ou après premier) : pose la même suspension, la lève dès la version confirmée."""
+    fin = _horloge() + ESSAI_MAX
+    try:
+        suspendre_essai()
+    except OSError as e:
+        m.journal(f'travaux non suspendus pendant l\'essai : {e}', 'user.err')
+    prevenue = False
+    while _horloge() < fin and a_l_essai():
+        if not prevenue:                                     # l'autre service de l'appli démarre peut-être encore : redit au tour suivant
+            try:
+                _prevenir('essai', fin - _horloge())
+                prevenue = True
+            except Exception as e:  # noqa: BLE001
+                m.journal(f'suspension de l\'essai pas encore suivie par l\'appli : {type(e).__name__} : {e}', 'user.warning')
+        time.sleep(ESSAI_PAS)
+    if prevenue:
+        _prevenir('essai', 0)
+    if lever_essai():
+        m.journal('version confirmée : travaux repris')
+
+
+def _catalogue() -> dict:
+    return {**m.D.travaux, **COMMUNS}
 
 
 def annonces() -> list[str]:
@@ -106,28 +211,32 @@ def annonces() -> list[str]:
             os.close(fd)
     except OSError:
         return []
-    return [t.fr for n, t in m.D.travaux.items() if n in noms]
+    return [t.fr for n, t in _catalogue().items() if n in noms]
 
 
-def travaux(recents: bool = True) -> tuple[list[str], list[str]]:
+# travail intouchable déclaré sans durée (`duree=None`) : au-delà, sans preuve d'avancement, il n'interdit plus l'arrêt demandé par une personne
+INTOUCHABLE_MAX = 4 * 3600
+
+
+def travaux(recents: bool = True, limite: int | None = None) -> tuple[list[str], list[str]]:
     """(travaux en cours, travaux bloqués) : libellés. Service arrêté ou en échec : ses fichiers sont des restes, une
-    version qui répare le service ne doit pas les attendre."""
+    version qui répare le service ne doit pas les attendre. `limite` : durée de ceux qui n'en déclarent pas."""
     if m._etat_service(m.SERVICE) in ('inactive', 'failed'):
         return [], []
-    ici, bloques = set(), set()
+    ici, bloques, catalogue = set(), set(), _catalogue()
     try:
         # dossier du service : jamais suivi si c'est un lien, 1000 noms lus au plus
         fd = os.open(os.path.join(m.DONNEES_APP, 'travaux'), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             for e in itertools.islice(os.scandir(fd), 1000):
                 nom = e.name.split('-')[0]
-                if nom not in m.D.travaux:
+                if nom not in catalogue:
                     continue
                 try:
                     age = time.time() - e.stat(follow_symlinks=False).st_mtime
                 except OSError:                                             # travail fini entre-temps
                     continue
-                duree = m.D.travaux[nom].duree
+                duree = catalogue[nom].duree or limite
                 # daté dans le futur : jamais attendu
                 if age < -60 or (duree is not None and age > duree):
                     bloques.add(nom)
@@ -140,10 +249,58 @@ def travaux(recents: bool = True) -> tuple[list[str], list[str]]:
     # restauration d'une sauvegarde : faite au démarrage du service, avant qu'il puisse annoncer quoi que ce soit
     try:
         age = time.time() - os.stat(os.path.join(m.DONNEES_APP, 'appbackup/restauration/EN-ATTENTE'), follow_symlinks=False).st_mtime
-        (ici if 'sauvegarde' in m.D.travaux and -60 <= age <= (m.D.travaux['sauvegarde'].duree or age) else bloques).add('sauvegarde')
+        (ici if -60 <= age <= catalogue[RESTAURATION].duree else bloques).add(RESTAURATION)
     except OSError:
         pass
-    return [t.fr for n, t in m.D.travaux.items() if n in ici], [t.fr for n, t in m.D.travaux.items() if n in bloques]
+    return [t.fr for n, t in catalogue.items() if n in ici], [t.fr for n, t in catalogue.items() if n in bloques]
+
+
+def annonces_intouchables() -> list[str]:
+    """Restauration de l'application et travaux `intouchables` de la déclaration, au plus leur durée sans avancer (INTOUCHABLE_MAX s'ils
+    n'en ont pas) : service mort ou travail figé ne comptent plus."""
+    noms = {t.fr for n, t in _catalogue().items() if n in COMMUNS or n in m.D.intouchables}
+    return [x for x in travaux(limite=INTOUCHABLE_MAX)[0] if x in noms]
+
+
+def mise_en_service() -> bool:
+    return (en_pause() or {}).get('voie') in VOIES
+
+
+def _image_libre() -> bool:
+    """Verrou des images du socle (flock, rendu à la mort du processus) : écriture ou mise en service lancée d'ailleurs, le shell de root."""
+    try:
+        with m.socle()._verrou_maj(attendre=False) as libre:
+            return bool(libre)
+    except OSError as e:
+        m.journal(f'verrou des images illisible : {e}', 'user.warning')
+        return True
+
+
+def intouchables(verrou: bool = False) -> list[str]:
+    """Ce que ni extinction ni redémarrage n'interrompt, même forcés : la machine, l'image ou les données resteraient à moitié écrites.
+    `verrou` : essaie aussi celui des images, au moment d'agir seulement (un relevé répété ferait refuser une mise en service)."""
+    ici = (['mise à jour par image'] if m.maj_en_cours() else []) + (['mise en service d\'une mise à jour'] if mise_en_service() else [])
+    if verrou and not ici and not _image_libre():
+        ici.append('écriture ou mise en service d\'une image')
+    return ici + m.actions_intouchables() + annonces_intouchables()
+
+
+def suspendre_avant_arret() -> bool:
+    """Travaux neufs refusés entre l'accord et l'arrêt demandé par un administrateur. Le fichier seul : ni crochet de l'appli ni attente,
+    un service compromis ne retient pas l'arrêt. Faux : une pause était déjà posée."""
+    if en_pause():
+        return False
+    t = json.dumps({'voie': ARRET, 'debut': _horloge(), 'fin': _horloge() + ARRET_MAX})
+    for chemin, gid in ((PAUSE, m.GID), *_copies()):
+        with contextlib.suppress(OSError):
+            _ecrire(chemin, t, gid)
+    return True
+
+
+def annuler_arret() -> None:
+    for chemin, _ in ((PAUSE, 0), *_copies()):
+        with contextlib.suppress(OSError):
+            os.unlink(chemin)
 
 
 def _moteur_libre() -> bool:
@@ -155,7 +312,7 @@ def _moteur_libre() -> bool:
         return False
 
 
-def occupe(recents: bool = True, complet: bool = False) -> tuple[list[str], list[str]]:
+def occupe(recents: bool = True, voie: str = '') -> tuple[list[str], list[str]]:
     """`recents` à faux : sans les travaux qui viennent de commencer. Une suite de collectes courtes ferait sinon refuser presque
     chaque demande ; « avant » suspend la suite, attend celle qui tourne et tranche."""
     ici, bloques = travaux(recents)
@@ -164,7 +321,7 @@ def occupe(recents: bool = True, complet: bool = False) -> tuple[list[str], list
         ici.append('mise à jour par image')
     if not libre:
         ici.append('action du système immuable en cours')
-    propres, arretes = m.occupe_appli(complet)
+    propres, arretes = m.occupe_appli(voie == 'complet', voie)
     ici += [x for x in propres if x not in ici]
     return ici, [x for x in dict.fromkeys(bloques + arretes) if x not in ici]
 
@@ -211,7 +368,7 @@ def plus_retenue() -> None:
 
 
 def verifier(voie: str) -> int:
-    ici, bloques = occupe(recents=False, complet=voie == 'complet')
+    ici, bloques = occupe(recents=False, voie=voie)
     _noter(ici)
     if ici:
         print(', '.join(ici))
@@ -238,7 +395,7 @@ def avant(voie: str) -> int:
     _poser(voie)
     fin = _horloge() + ATTENTE
     while True:
-        ici, bloques = occupe(complet=voie == 'complet')
+        ici, bloques = occupe(voie=voie)
         if not ici:
             _dire_bloques(bloques)
             plus_retenue()
@@ -275,7 +432,7 @@ def crochet(a: list[str]) -> int:
         if a[1] == 'complet':
             # panne d'à côté (alerte ou pause impossible à écrire, disque plein) : un travail vu en cours n'est pas coupé pour autant
             try:
-                ici = occupe(complet=True)[0]
+                ici = occupe(voie='complet')[0]
             except Exception:  # noqa: BLE001 - contrôle lui-même en panne : les travaux annoncés restent lisibles
                 ici = []
                 with contextlib.suppress(Exception):

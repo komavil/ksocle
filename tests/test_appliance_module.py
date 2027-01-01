@@ -231,3 +231,75 @@ def test_unite_propre_et_entree(rien, tmp_path):
         f.write_text(t)
         e = "\n".join(controle.ecarts(tmp_path))
         assert ("systemd/essai.service : unité commune" not in e) is permis and "essai-premier.service : unité commune" in e
+
+
+def test_intouchables_declares(rien):
+    base = dict(nom="essai", uid=973, depot="org/essai", travaux={"restau": T("a", "b", 60), "infini": T("c", "d", None)}, actions=("rejouer",), op=lambda *a: None)
+    d = appliance.declarer(**base, intouchables=("restau", "infini"), actions_intouchables={"rejouer": ("e", "f")})
+    assert d.intouchables == ("restau", "infini") and list(d.travaux) == ["restau", "infini"]
+    assert appliance.declarer(**base).intouchables == ()
+    for faux in ({"intouchables": ("absent",)}, {"intouchables": "restau"}, {"actions_intouchables": {"etat": ("e", "f")}},
+                 {"actions_intouchables": {"rejouer": "ef"}}, {"actions_intouchables": {"rejouer": ("e", " ")}},
+                 {"travaux": {appliance.RESTAURATION: T("x", "y", 60)}}, {"travaux": {"x": T(appliance.COMMUNS[appliance.RESTAURATION].fr, "y", 60)}}):
+        with pytest.raises(appliance.ErreurDeclaration):
+            appliance.declarer(**{**base, **faux})
+
+
+def test_sous_module_du_service_et_ecarts(rien):
+    base = dict(nom="essai", uid=973, depot="org/essai")
+    assert appliance.declarer(**base, entree="api.main").entree == "api.main"
+    for faux in ("api.", ".main", "api..main", "api/main", "api.main:app", "a b", ""):
+        with pytest.raises(appliance.ErreurDeclaration):
+            appliance.declarer(**base, entree=faux)
+    op = dict(actions=("jeton", "interne"), op=lambda *a: None)
+    assert appliance.declarer(**base, **op).actions_page == ()
+    assert appliance.declarer(**base, **op, actions_page=("jeton",), ecarts={"soft-reboot": "r", "x-y.service": "r"}).actions_page == ("jeton",)
+    for faux in ({"actions_page": ("etat",)}, {"actions_page": "jeton"}, {"actions_page": ("jeton",), "appelants": {960: ("jeton",)}},
+                 {"ecarts": {"kexec": "r"}}, {"ecarts": {"soft-reboot": " "}}, {"ecarts": {"x.timer": "r"}}):
+        with pytest.raises(appliance.ErreurDeclaration):
+            appliance.declarer(**base, **op, **faux)
+
+
+@pytest.mark.parametrize("premier", ["zz_socle.configuration", "ksocle.appliance.moteur", "ksocle.appliance.cycle"])
+def test_ordre_des_imports_indifferent(tmp_path, premier):
+    """La déclaration donne un format défini dans un module qui importe lui-même le moteur."""
+    d = tmp_path / "zz_socle"
+    d.mkdir()
+    (d / "__init__.py").write_text("from ksocle.appliance import declarer\ndef f():\n    from .configuration import F\n    return F('zz')\n"
+                                   "declarer(nom='zz', uid=973, depot='o/zz', format=f)\n")
+    (d / "configuration.py").write_text("from ksocle.appliance import cycle, moteur as m\nfrom ksocle.appliance.formats import FormatJson\nclass F(FormatJson): pass\n")
+    p = subprocess.run([sys.executable, "-c", f"import zz_socle, importlib; importlib.import_module({premier!r})\n"
+                        "from ksocle.appliance import moteur as m\nprint(type(m.FORMAT).__name__, m.FORMAT is m._format())"],
+                       env={"PYTHONPATH": f"{tmp_path}:{ICI}", "PATH": "/usr/bin"}, capture_output=True, text=True, timeout=60)
+    assert p.stdout.split() == ["F", "True"], p.stderr
+
+
+def test_travail_ferme_dans_un_autre_fil(tmp_path, monkeypatch):
+    """Générateur ouvert dans un fil, fermé dans un autre (réponse en flux) : annonce retirée, et l'ancien contexte n'est plus exempté."""
+    import contextvars
+    import threading
+    import time
+    from ksocle.admin.messages import Refus
+    from ksocle.appliance import travaux
+    monkeypatch.setenv("ZZ_PAUSE", str(tmp_path / "pause.json"))
+    monkeypatch.setattr(travaux, "_dossier", None)
+    monkeypatch.setattr(travaux, "_pause", "")
+    travaux.demarrer(tmp_path, "zz")
+    ctx, g = contextvars.copy_context(), travaux.en_cours("envoi")
+    ctx.run(g.__enter__)
+    assert len(list((tmp_path / "travaux").iterdir())) == 1
+    (tmp_path / "pause.json").write_text(json.dumps({"fin": time.clock_gettime(time.CLOCK_BOOTTIME) + 60}))
+    ctx.run(travaux.exiger)                                  # suite du travail ouvert : permise
+    erreurs = []
+
+    def fermer():
+        try:
+            g.__exit__(None, None, None)
+        except BaseException as e:  # noqa: BLE001
+            erreurs.append(e)
+    f = threading.Thread(target=fermer)
+    f.start()
+    f.join()
+    assert not erreurs and not list((tmp_path / "travaux").iterdir())
+    with pytest.raises(Refus):
+        ctx.run(travaux.exiger)
