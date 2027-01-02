@@ -1,5 +1,7 @@
 # ksocle-immuable-app
 
+**by [Komavil](https://komavil.eu)** · [GitHub](https://github.com/komavil) · [YouTube](https://www.youtube.com/@komavil)
+
 *[English version](README.md)*
 
 La partie commune à toutes les applications serveur k\* : connexion, administration, sauvegarde, mises à jour et
